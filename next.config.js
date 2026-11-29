@@ -49,7 +49,7 @@ const nextConfig = {
         // connect.facebook.net / www.facebook.com: Elevire landing ve /kayit'taki
         // Meta Pixel (bkz. src/app/elevire/MetaPixel.tsx) — yalnızca çerez
         // bandında rıza verilirse yüklenir.
-        "script-src 'self' 'unsafe-inline' https://*.iyzipay.com https://connect.facebook.net",
+        "script-src 'self' 'unsafe-inline' https://*.iyzipay.com https://connect.facebook.net https://challenges.cloudflare.com",
         "style-src 'self' 'unsafe-inline'",
         // *.public.blob.vercel-storage.com: Firma Logosu/Panel Logosu/Kaşe
         // (bkz. src/app/api/company-info/assets/route.ts) — her Vercel Blob
@@ -66,7 +66,7 @@ const nextConfig = {
         "connect-src 'self' https://*.iyzipay.com https://*.ingest.us.sentry.io https://www.facebook.com https://connect.facebook.net",
         // www.youtube-nocookie.com: landing'deki demo videosu (bkz.
         // src/app/elevire/DemoVideo.tsx) — yalnızca düğmeye basılınca yüklenir.
-        "frame-src 'self' https://*.iyzipay.com https://www.youtube-nocookie.com",
+        "frame-src 'self' https://*.iyzipay.com https://www.youtube-nocookie.com https://challenges.cloudflare.com",
         "base-uri 'self'",
         "form-action 'self'",
       ];

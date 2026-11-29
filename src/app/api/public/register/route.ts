@@ -7,6 +7,8 @@ import { UNNAMED_BUSINESS } from "@/lib/businessName";
 import { sendEmail } from "@/lib/email/send";
 import { isValidEmail, PASSWORD_MAX_LENGTH } from "@/lib/email/validate";
 import { welcomeEmail } from "@/lib/email/templates";
+import { verifyTurnstile } from "@/lib/turnstile";
+import { getClientIp } from "@/lib/clientIp";
 
 
 // Elevire landing'deki "Ücretsiz Hesap Oluştur" (bkz. src/app/kayit/page.tsx)
@@ -17,7 +19,7 @@ import { welcomeEmail } from "@/lib/email/templates";
 // tenant'ta başka kullanıcı olmadığından çakışma imkânsız.
 export async function POST(request: NextRequest) {
   try {
-    const { email, phone, password, acceptedPrivacyPolicy } = await request.json();
+    const { email, phone, password, acceptedPrivacyPolicy, turnstileToken } = await request.json();
 
     const emailTrimmed = String(email ?? "").trim();
     const phoneTrimmed = String(phone ?? "").trim();
@@ -47,6 +49,11 @@ export async function POST(request: NextRequest) {
     }
     if (passwordStr.length > PASSWORD_MAX_LENGTH) {
       return NextResponse.json({ error: `Şifre en fazla ${PASSWORD_MAX_LENGTH} karakter olabilir.` }, { status: 400 });
+    }
+
+    // Bot koruması en son, tüm ucuz kontrollerden sonra (Cloudflare'a gidiş-dönüş).
+    if (!(await verifyTurnstile(turnstileToken, getClientIp(request)))) {
+      return NextResponse.json({ error: "Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin." }, { status: 400 });
     }
 
     // İşletme Adı kayıtta sorulmaz, panelden girilir (bkz. src/lib/businessName.ts).

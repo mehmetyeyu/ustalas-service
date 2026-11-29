@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useToast } from "@/components/ToastProvider";
 import { formatTurkishPhoneInput } from "@/lib/phone";
 import PasswordInput from "@/app/elevire/PasswordInput";
+import TurnstileWidget, { TURNSTILE_SITE_KEY, type TurnstileHandle } from "@/app/elevire/TurnstileWidget";
 import MetaPixel, { trackMetaEvent } from "@/app/elevire/MetaPixel";
 
 // Elevire landing'deki "7 gün ücretsiz dene" — kendi kendine kayıt, bkz.
@@ -15,6 +16,8 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [acceptedPrivacyPolicy, setAcceptedPrivacyPolicy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstile = useRef<TurnstileHandle>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,7 +30,7 @@ export default function RegisterPage() {
       const res = await fetch("/api/public/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, phone, password, acceptedPrivacyPolicy }),
+        body: JSON.stringify({ email, phone, password, acceptedPrivacyPolicy, turnstileToken }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Kayıt başarısız.");
@@ -35,6 +38,7 @@ export default function RegisterPage() {
       window.location.href = "/admin/orders";
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Hata oluştu.");
+      turnstile.current?.reset(); // token tek kullanımlık
     } finally {
       setLoading(false);
     }
@@ -71,7 +75,9 @@ export default function RegisterPage() {
           </span>
         </label>
 
-        <button type="submit" disabled={loading || !acceptedPrivacyPolicy} className="btn btn-primary">
+        <TurnstileWidget ref={turnstile} onToken={setTurnstileToken} />
+
+        <button type="submit" disabled={loading || !acceptedPrivacyPolicy || (!!TURNSTILE_SITE_KEY && !turnstileToken)} className="btn btn-primary">
           {loading ? "Hesap oluşturuluyor…" : "Ücretsiz hesabını aç"}
         </button>
       </form>

@@ -5,6 +5,8 @@ import { sendEmail } from "@/lib/email/send";
 import { isValidEmail } from "@/lib/email/validate";
 import { resetPasswordEmail, type ResetAccount } from "@/lib/email/templates";
 import { forgotPasswordPerEmailRateLimit, isRateLimited } from "@/lib/rateLimit";
+import { verifyTurnstile } from "@/lib/turnstile";
+import { getClientIp } from "@/lib/clientIp";
 
 const TOKEN_TTL_MINUTES = 60;
 
@@ -24,10 +26,14 @@ const TOKEN_TTL_MINUTES = 60;
 export async function POST(request: NextRequest) {
   const ok = NextResponse.json({ success: true });
   try {
-    const { email } = await request.json();
+    const { email, turnstileToken } = await request.json();
     const emailTrimmed = String(email ?? "").trim();
     if (!isValidEmail(emailTrimmed)) {
       return NextResponse.json({ error: "Geçerli bir e-posta adresi girin." }, { status: 400 });
+    }
+
+    if (!(await verifyTurnstile(turnstileToken, getClientIp(request)))) {
+      return NextResponse.json({ error: "Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin." }, { status: 400 });
     }
 
     after(() => sendResetMail(emailTrimmed).catch((err) => console.error(err)));

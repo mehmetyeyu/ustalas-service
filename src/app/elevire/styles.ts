@@ -573,6 +573,7 @@ html[data-ui]:has(.ev) body, html[data-ui]:has(.ev) body.bg-gray-50 { background
 .ev .consent input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--yellow); color-scheme: dark; }
 .ev .consent a { color: var(--yellow); text-decoration: underline; text-decoration-color: rgba(255,207,61,.4); text-underline-offset: 3px; }
 .ev .signup-form .btn { grid-column: 1 / -1; width: 100%; margin-top: 4px; font-family: inherit; cursor: pointer; }
+.ev .signup-form .turnstile-box { grid-column: 1 / -1; min-height: 65px; }
 .ev .signup-form .auth-link { grid-column: 1 / -1; justify-self: center; color: var(--muted); font-size: 14px; line-height: 21px; text-decoration: underline; text-decoration-color: rgba(255,255,255,.25); text-underline-offset: 3px; }
 .ev .signup-form .auth-link:hover { color: var(--fg); }
 .ev .auth-note { margin-top: 20px; color: var(--muted); font-size: 15px; line-height: 23px; }

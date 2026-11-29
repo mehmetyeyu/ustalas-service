@@ -57,6 +57,8 @@ export default function GizlilikPage() {
         <li><strong>Meta (WhatsApp Business API)</strong> — yalnızca firmanız WhatsApp randevu bildirimini etkinleştirdiyse, müşterinize randevu onay mesajı iletilebilmesi için (ad, telefon, plaka, randevu tarihi/saati).</li>
         <li>Hata izleme/performans aracı (Sentry) — teknik hataların tespit edilip giderilmesi için; kullanıcı adı ve firma bilgisi düzeyinde sınırlı veri işlenir, ekran kaydı veya form içeriği asla gönderilmez.</li>
         <li><strong>Meta Platforms (Meta Pixel)</strong> — yalnızca çerez bandında onay verdiyseniz, tanıtım sayfamızdaki ziyaretinizin ve kayıt butonuna tıklama/kayıt tamamlama olaylarının, Instagram/Facebook reklamlarımızın etkisini ölçmek amacıyla Meta&apos;ya iletilmesi için (tarayıcı/cihaz bilgisi, IP adresi, ziyaret edilen sayfa, çerez kimliği). Formda girdiğiniz ad, e-posta, telefon gibi bilgiler Meta&apos;ya gönderilmez.</li>
+        <li><strong>Resend</strong> — hesap e-postalarının (kayıt sonrası giriş bilgileri, şifre sıfırlama) gönderilmesi için (e-posta adresi, firma kodu, kullanıcı adı).</li>
+        <li><strong>Cloudflare Turnstile</strong> — kayıt ve şifre sıfırlama formlarının otomatik (bot) kötüye kullanıma karşı korunması için; doğrulama sırasında tarayıcı/cihaz bilgisi ve IP adresi işlenir, reklam veya takip amacıyla kullanılmaz.</li>
         <li>Push bildirim servisleri (Google FCM / Mozilla) — yalnızca tarayıcı bildirimine abone olduysanız, bildirimlerin cihazınıza iletilmesi için.</li>
         <li>Sunucu/altyapı sağlayıcıları — hizmetin barındırılması için (veriler şifreli bağlantılar üzerinden işlenir).</li>
       </ul>

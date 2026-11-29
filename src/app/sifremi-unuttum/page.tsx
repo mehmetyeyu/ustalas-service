@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useToast } from "@/components/ToastProvider";
+import TurnstileWidget, { TURNSTILE_SITE_KEY, type TurnstileHandle } from "@/app/elevire/TurnstileWidget";
 
 // Giriş sayfasındaki "Şifremi veya Firma Kodumu unuttum" — bkz.
 // src/app/api/public/forgot-password. Cevap kayıtlı olsun olmasın aynıdır.
@@ -10,6 +11,8 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstile = useRef<TurnstileHandle>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -18,13 +21,14 @@ export default function ForgotPasswordPage() {
       const res = await fetch("/api/public/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, turnstileToken }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "İstek gönderilemedi.");
       setSent(true);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Hata oluştu.");
+      turnstile.current?.reset();
     } finally {
       setLoading(false);
     }
@@ -38,7 +42,7 @@ export default function ForgotPasswordPage() {
           <b>{email}</b> bir Elevire hesabına kayıtlıysa, Firma Kodunuzu ve yeni şifre belirleme linkini içeren bir e-posta gönderdik. Link 1 saat geçerlidir. Gelmediyse spam klasörüne bakın.
         </p>
         <div className="signup-form">
-          <a href="/admin/login" className="btn btn-primary">Girişe dön</a>
+          <a href="/admin/login" className="btn btn-primary">Giriş yap</a>
         </div>
       </>
     );
@@ -53,10 +57,11 @@ export default function ForgotPasswordPage() {
           <span>E-posta</span>
           <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </label>
-        <button type="submit" disabled={loading} className="btn btn-primary">
+        <TurnstileWidget ref={turnstile} onToken={setTurnstileToken} />
+        <button type="submit" disabled={loading || (!!TURNSTILE_SITE_KEY && !turnstileToken)} className="btn btn-primary">
           {loading ? "Gönderiliyor…" : "Gönder"}
         </button>
-        <a href="/admin/login" className="auth-link">Girişe dön</a>
+        <a href="/admin/login" className="auth-link">Giriş yap</a>
       </form>
     </>
   );
