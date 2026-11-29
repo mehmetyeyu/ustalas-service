@@ -13,6 +13,9 @@ export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const turnstile = useRef<TurnstileHandle>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
+  // Bot doğrulaması arka planda sürüyor (token henüz yok, hata da yok).
+  const verifying = !!TURNSTILE_SITE_KEY && !turnstileToken && !turnstileFailed;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -57,9 +60,12 @@ export default function ForgotPasswordPage() {
           <span>E-posta</span>
           <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </label>
-        <TurnstileWidget ref={turnstile} onToken={setTurnstileToken} />
+        <TurnstileWidget ref={turnstile} onToken={setTurnstileToken} onError={setTurnstileFailed} />
+        {turnstileFailed && (
+          <p className="turnstile-note" role="alert">Güvenlik doğrulaması tamamlanamadı. Sayfayı yenileyin; reklam engelleyici kullanıyorsanız bu sayfa için kapatın.</p>
+        )}
         <button type="submit" disabled={loading || (!!TURNSTILE_SITE_KEY && !turnstileToken)} className="btn btn-primary">
-          {loading ? "Gönderiliyor…" : "Gönder"}
+          {loading ? "Gönderiliyor…" : verifying ? "Doğrulanıyor…" : "Gönder"}
         </button>
         <a href="/admin/login" className="auth-link">Giriş yap</a>
       </form>

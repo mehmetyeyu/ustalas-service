@@ -18,6 +18,9 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const turnstile = useRef<TurnstileHandle>(null);
+  const [turnstileFailed, setTurnstileFailed] = useState(false);
+  // Bot doğrulaması arka planda sürüyor (token henüz yok, hata da yok).
+  const verifying = !!TURNSTILE_SITE_KEY && !turnstileToken && !turnstileFailed;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -75,10 +78,13 @@ export default function RegisterPage() {
           </span>
         </label>
 
-        <TurnstileWidget ref={turnstile} onToken={setTurnstileToken} />
+        <TurnstileWidget ref={turnstile} onToken={setTurnstileToken} onError={setTurnstileFailed} />
+        {turnstileFailed && (
+          <p className="turnstile-note" role="alert">Güvenlik doğrulaması tamamlanamadı. Sayfayı yenileyin; reklam engelleyici kullanıyorsanız bu sayfa için kapatın.</p>
+        )}
 
         <button type="submit" disabled={loading || !acceptedPrivacyPolicy || (!!TURNSTILE_SITE_KEY && !turnstileToken)} className="btn btn-primary">
-          {loading ? "Hesap oluşturuluyor…" : "Ücretsiz hesabını aç"}
+          {loading ? "Hesap oluşturuluyor…" : verifying ? "Doğrulanıyor…" : "Ücretsiz hesabını aç"}
         </button>
       </form>
     </>
