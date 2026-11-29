@@ -11,6 +11,7 @@ import InvoiceInfoForm from "@/components/InvoiceInfoForm";
 import ImageUploadField from "@/components/ImageUploadField";
 import { SettingsPage, SettingsSection } from "@/components/v2/SettingsLayout";
 import { useAddon, useAuth, notifySettingsChanged } from "../AuthContext";
+import { isUnnamedBusiness } from "@/lib/businessName";
 import { EInvoiceSettingsSection } from "@/components/einvoice/EInvoiceSettingsSection";
 import { OrderLineDisplayEditor } from "@/components/OrderLineDisplayEditor";
 import { DEFAULT_ORDER_LINE_DISPLAY, sanitizeOrderLineDisplay, type OrderLineField } from "@/lib/orderLineDisplay";
@@ -70,7 +71,8 @@ export default function GeneralSettingsPage() {
         const res = await fetch("/api/settings", { cache: "no-store" });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Ayarlar yüklenemedi.");
-        setBusinessName(data.business_name ?? "");
+        // Kayıttaki geçici ad kutuda görünmesin — kullanıcı silmekle uğraşmasın.
+        setBusinessName(isUnnamedBusiness(data.business_name) ? "" : data.business_name ?? "");
         setCode(data.code ?? "");
         setOverdueMonths(String(data.storage_overdue_months ?? 6));
         setPaymentTypes(Array.isArray(data.payment_types) ? data.payment_types : []);
@@ -226,6 +228,7 @@ export default function GeneralSettingsPage() {
             type="text"
             value={businessName}
             onChange={(e) => setBusinessName(e.target.value)}
+            placeholder="Ör. Yılmaz Lastik"
             className="w-full border border-gray-300 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>

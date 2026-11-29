@@ -1,7 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { signToken } from "@/lib/auth";
 import { provisionTenant } from "@/lib/provisionTenant";
 import { normalizeTurkishPhone } from "@/lib/phone";
+import { randomBytes } from "node:crypto";
+import { UNNAMED_BUSINESS } from "@/lib/businessName";
+import { sendEmail } from "@/lib/email/send";
+import { welcomeEmail } from "@/lib/email/templates";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -13,15 +17,13 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // tenant'ta başka kullanıcı olmadığından çakışma imkânsız.
 export async function POST(request: NextRequest) {
   try {
-    const { contactName, businessName, email, phone, password, acceptedPrivacyPolicy } = await request.json();
+    const { email, phone, password, acceptedPrivacyPolicy } = await request.json();
 
-    const name = String(contactName ?? "").trim();
-    const business = String(businessName ?? "").trim();
     const emailTrimmed = String(email ?? "").trim();
     const phoneTrimmed = String(phone ?? "").trim();
     const passwordStr = String(password ?? "");
 
-    if (!name || !business || !emailTrimmed || !phoneTrimmed || !passwordStr) {
+    if (!emailTrimmed || !phoneTrimmed || !passwordStr) {
       return NextResponse.json({ error: "Tüm alanlar zorunludur." }, { status: 400 });
     }
     // Client-side checkbox tek başına yeterli değil — hukuki kanıt amaçlı
@@ -32,6 +34,10 @@ export async function POST(request: NextRequest) {
     if (!EMAIL_RE.test(emailTrimmed)) {
       return NextResponse.json({ error: "Geçersiz e-posta adresi." }, { status: 400 });
     }
+    // E-posta kullanıcı adı olur — users.username VARCHAR(50).
+    if (emailTrimmed.length > 50) {
+      return NextResponse.json({ error: "E-posta adresi en fazla 50 karakter olabilir." }, { status: 400 });
+    }
     const normalizedPhone = normalizeTurkishPhone(phoneTrimmed);
     if (!normalizedPhone) {
       return NextResponse.json({ error: "Geçersiz telefon numarası." }, { status: 400 });
@@ -40,16 +46,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Şifre en az 6 karakter olmalıdır." }, { status: 400 });
     }
 
+    // İşletme Adı kayıtta sorulmaz, panelden girilir (bkz. src/lib/businessName.ts).
+    // Slug geçici addan türetilirse herkes "adsiz-isletme-N" alır — firma
+    // sayısını belli eden, tahmin edilebilir bir randevu adresi; rastgele verilir
+    // (Randevu Ayarları'ndaki "yeniden oluştur" ile aynı biçim).
     const result = await provisionTenant({
-      tenantName: business,
+      tenantName: UNNAMED_BUSINESS,
+      slug: randomBytes(8).toString("hex"),
       adminUsername: emailTrimmed,
       adminPassword: passwordStr,
-      contactName: name,
       contactEmail: emailTrimmed,
       contactPhone: normalizedPhone,
       startTrial: true,
       acceptedPrivacyPolicy: true,
     });
+
+    // Hoş geldin maili: Firma Kodu yalnızca Genel Ayarlar'da yazıyor, ikinci
+    // girişte sorulduğunda müşteri bilmiyordu. Cevabı geciktirmesin diye
+    // yanıttan sonra gönderilir; başarısızsa kayıt yine geçerli (log'da kalır).
+    after(() => sendEmail(welcomeEmail({ to: emailTrimmed, code: result.code, username: emailTrimmed })));
 
     // Kayıt sonrası otomatik giriş — bkz. src/app/api/auth/login/route.ts'teki
     // AYNI signToken/cookie deseni. Yeni tenant'ın tek kullanıcısı her zaman
@@ -71,7 +86,7 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error: unknown) {
     if (error && typeof error === "object" && "code" in error && error.code === "23505") {
-      return NextResponse.json({ error: "Bu işletme adı zaten kullanılıyor." }, { status: 400 });
+      return NextResponse.json({ error: "Kayıt tamamlanamadı, lütfen tekrar deneyin." }, { status: 400 });
     }
     const message = error instanceof Error ? error.message : "Sunucu hatası.";
     console.error(error);

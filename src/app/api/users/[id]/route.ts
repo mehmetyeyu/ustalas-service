@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { BCRYPT_COST } from "@/lib/password";
 import pool from "@/lib/db";
+import { revokeResetTokens } from "@/lib/passwordReset";
 import { getAuthUser } from "@/lib/auth";
 import { ALLOWED_ROLES } from "@/lib/roles";
 import { isValidPermissionKey } from "@/lib/permissions";
@@ -125,10 +126,12 @@ export async function PATCH(
     if (password) {
       const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
       await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2 AND tenant_id = $3", [passwordHash, id, authUser.tenantId]);
+      await revokeResetTokens(id, authUser.tenantId);
       changes.push("şifre sıfırlandı");
     }
     if (username !== undefined) {
       await pool.query("UPDATE users SET username = $1 WHERE id = $2 AND tenant_id = $3", [String(username).trim(), id, authUser.tenantId]);
+      await revokeResetTokens(id, authUser.tenantId);
       changes.push(`kullanıcı adı → ${String(username).trim()}`);
     }
     if (unlock) {

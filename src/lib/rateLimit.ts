@@ -28,6 +28,11 @@ function makeLimiter(prefix: string, requests: number, window: `${number} ${"s" 
 export const loginRateLimit = makeLimiter("login", 10, "60 s");
 // Spam firma kaydı — firma kodu üretimi, DB kirliliği.
 export const registerRateLimit = makeLimiter("register", 5, "1 h");
+// Şifremi unuttum — her istek mail atar (Resend kotası, kurbanın kutusunu
+// doldurma); sıfırlama linki deneme-yanılma (token 256 bit, yine de sınırlı).
+export const forgotPasswordRateLimit = makeLimiter("forgot-password", 5, "1 h");
+export const forgotPasswordPerEmailRateLimit = makeLimiter("forgot-password-email", 3, "1 h");
+export const resetPasswordRateLimit = makeLimiter("reset-password", 10, "1 h");
 // Bir firmanın herkese açık randevu takvimini spam'le doldurma.
 export const bookingRateLimit = makeLimiter("booking", 20, "1 h");
 // Herkese açık fatura PDF linki — her açılış sağlayıcıya (Paraşüt) istek atar.

@@ -169,7 +169,8 @@ export default function HelpPage() {
         <div className="flex-1 min-w-0 flex flex-col gap-5">
           <Section id="giris" title="Roller ve Giriş" role="all" lede="Panelde iki rol vardır: Yönetici ve Personel (karşılama görevlisi). Yönetici her zaman panelin tamamına erişir. Personel'e ise hangi sayfaları görebileceği, hangilerinde ekleme/düzenleme/silme yapabileceği Kullanıcılar sayfasından tek tek verilir.">
             <List>
-              <li>Giriş ekranında <b>Firma Kodu</b> + kullanıcı adı/e-posta + şifre istenir.</li>
+              <li>Giriş ekranında <b>Firma Kodu</b> + kullanıcı adı/e-posta + şifre istenir. Firma Kodu kayıttan sonra gelen hoş geldin e-postasında ve Genel Ayarlar&apos;da yazar.</li>
+              <li>Şifrenizi ya da Firma Kodunuzu unuttuysanız giriş ekranındaki <b>Şifremi veya Firma Kodumu unuttum</b> bağlantısına e-postanızı yazın: Firma Kodunuz ve 1 saat geçerli bir yeni şifre linki gelir. Personelin şifresini Yönetici, Kullanıcılar sayfasından sıfırlar.</li>
               <li>&quot;Beni Hatırla&quot; işaretlenmezse oturum kısa sürede kendiliğinden kapanır; işaretlenirse 30 gün açık kalır.</li>
               <li>5 hatalı şifre denemesinde hesap 15 dakika kilitlenir — Yönetici, Kullanıcılar sayfasından kilidi erken açabilir.</li>
               <li>Yönetici girişte doğrudan Sipariş Listesi&apos;ne, Personel ise erişebildiği ilk sayfaya yönlendirilir.</li>

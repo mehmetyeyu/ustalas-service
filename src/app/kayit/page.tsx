@@ -3,27 +3,21 @@
 import { useState } from "react";
 import { useToast } from "@/components/ToastProvider";
 import { formatTurkishPhoneInput } from "@/lib/phone";
+import PasswordInput from "@/app/elevire/PasswordInput";
 import MetaPixel, { trackMetaEvent } from "@/app/elevire/MetaPixel";
 
 // Elevire landing'deki "7 gün ücretsiz dene" — kendi kendine kayıt, bkz.
 // src/app/api/public/register/route.ts. Görünüm: elevire/AuthShell.tsx.
 export default function RegisterPage() {
   const toast = useToast();
-  const [contactName, setContactName] = useState("");
-  const [businessName, setBusinessName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [passwordConfirm, setPasswordConfirm] = useState("");
   const [acceptedPrivacyPolicy, setAcceptedPrivacyPolicy] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (password !== passwordConfirm) {
-      toast.error("Şifreler eşleşmiyor.");
-      return;
-    }
     if (!acceptedPrivacyPolicy) {
       toast.error("Devam etmek için Gizlilik Sözleşmesi'ni kabul etmeniz gerekiyor.");
       return;
@@ -33,7 +27,7 @@ export default function RegisterPage() {
       const res = await fetch("/api/public/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contactName, businessName, email, phone, password, acceptedPrivacyPolicy }),
+        body: JSON.stringify({ email, phone, password, acceptedPrivacyPolicy }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Kayıt başarısız.");
@@ -53,29 +47,19 @@ export default function RegisterPage() {
       <p className="sub">Kredi kartı gerekmez, hemen kullanmaya başla.</p>
 
       <form onSubmit={handleSubmit} className="signup-form">
-        <label className="field">
-          <span>Ad Soyad</span>
-          <input type="text" autoComplete="name" value={contactName} onChange={(e) => setContactName(e.target.value)} required />
-        </label>
-        <label className="field">
-          <span>İşletme Adı</span>
-          <input type="text" autoComplete="organization" value={businessName} onChange={(e) => setBusinessName(e.target.value)} placeholder="Ör. Yılmaz Lastik" required />
-        </label>
+        {/* İşletme Adı ve Ad Soyad kayıtta sorulmaz — form kısa kalsın;
+            İşletme Adı panelde istenir (bkz. src/lib/businessName.ts). */}
         <label className="field">
           <span>E-posta</span>
-          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={50} required />
         </label>
         <label className="field">
           <span>Telefon</span>
           <input type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(formatTurkishPhoneInput(e.target.value))} placeholder="0555 123 45 67" required />
         </label>
-        <label className="field half">
+        <label className="field">
           <span>Şifre</span>
-          <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="En az 6 karakter" required />
-        </label>
-        <label className="field half">
-          <span>Şifre (Tekrar)</span>
-          <input type="password" autoComplete="new-password" value={passwordConfirm} onChange={(e) => setPasswordConfirm(e.target.value)} required />
+          <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" placeholder="En az 6 karakter" minLength={6} />
         </label>
 
         <label className="consent">

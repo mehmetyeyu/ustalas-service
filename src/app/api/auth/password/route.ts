@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { BCRYPT_COST } from "@/lib/password";
 import pool from "@/lib/db";
+import { revokeResetTokens } from "@/lib/passwordReset";
 import { getAuthUser } from "@/lib/auth";
 
 export async function PATCH(request: NextRequest) {
@@ -41,6 +42,7 @@ export async function PATCH(request: NextRequest) {
       newHash,
       authUser.userId,
     ]);
+    await revokeResetTokens(authUser.userId);
 
     return NextResponse.json({ success: true });
   } catch (error) {

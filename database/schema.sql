@@ -2116,3 +2116,17 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS storage_order_unique ON storage(order_id, tenant_id) WHERE order_id IS NOT NULL;
+
+-- Şifremi unuttum (2026-11-29): e-postaya giden tek kullanımlık, 1 saat
+-- geçerli sıfırlama linki — bkz. src/app/api/public/forgot-password ve
+-- reset-password. Token'ın kendisi değil SHA-256 özeti saklanır (veritabanı
+-- sızsa da link üretilemesin).
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id          SERIAL PRIMARY KEY,
+  user_id     INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash  CHAR(64) NOT NULL UNIQUE,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  used_at     TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS password_reset_tokens_user ON password_reset_tokens(user_id);

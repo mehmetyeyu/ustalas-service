@@ -547,6 +547,14 @@ export const INNER_CSS = `
   width: 100%; height: 48px; padding: 0 16px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--bg-2); color: var(--fg);
   font: inherit; font-size: 16px; color-scheme: dark; transition: border-color .15s ease, box-shadow .15s ease;
 }
+.ev .field .password-wrap { position: relative; display: block; }
+.ev .field .password-wrap input { padding-right: 48px; }
+.ev .password-toggle {
+  position: absolute; top: 0; right: 0; width: 48px; height: 48px; display: grid; place-items: center;
+  border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 12px;
+}
+.ev .password-toggle:hover { color: var(--fg); }
+.ev .password-toggle:focus-visible { outline: 2px solid var(--yellow); outline-offset: -4px; }
 .ev .field input::placeholder { color: var(--faint); opacity: 1; }
 .ev .field input:hover { border-color: #454b57; }
 .ev .field input:focus { outline: none; border-color: var(--yellow); box-shadow: 0 0 0 3px rgba(255,207,61,.18); }
@@ -555,6 +563,7 @@ export const INNER_CSS = `
    (globals.css) daha özgül olduğundan burada !important gerekir — yoksa kutular
    beyaz, yazı da beyaz olur. */
 html[data-ui] .ev .field input { background: var(--bg-2) !important; color: var(--fg) !important; border-color: var(--line-2) !important; font-family: inherit !important; }
+html[data-ui] .ev .field .password-wrap input { padding-right: 48px !important; }
 html[data-ui] .ev .field input:focus { border-color: var(--yellow) !important; box-shadow: 0 0 0 3px rgba(255,207,61,.18) !important; outline: none !important; }
 html[data-ui] .ev .field input::placeholder { color: var(--faint) !important; }
 html[data-ui] .ev .consent input { -webkit-appearance: auto !important; appearance: auto !important; width: 18px !important; height: 18px !important; margin: 2px 0 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
@@ -564,6 +573,9 @@ html[data-ui]:has(.ev) body, html[data-ui]:has(.ev) body.bg-gray-50 { background
 .ev .consent input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--yellow); color-scheme: dark; }
 .ev .consent a { color: var(--yellow); text-decoration: underline; text-decoration-color: rgba(255,207,61,.4); text-underline-offset: 3px; }
 .ev .signup-form .btn { grid-column: 1 / -1; width: 100%; margin-top: 4px; font-family: inherit; cursor: pointer; }
+.ev .signup-form .auth-link { grid-column: 1 / -1; justify-self: center; color: var(--muted); font-size: 14px; line-height: 21px; text-decoration: underline; text-decoration-color: rgba(255,255,255,.25); text-underline-offset: 3px; }
+.ev .signup-form .auth-link:hover { color: var(--fg); }
+.ev .auth-note { margin-top: 20px; color: var(--muted); font-size: 15px; line-height: 23px; }
 .ev .signup-form .btn:disabled { opacity: .45; box-shadow: none; transform: none; cursor: not-allowed; }
 
 @media (max-width: 1080px) {

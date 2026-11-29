@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AuthProvider, useAuth } from "./AuthContext";
 import type { NavItem } from "@/lib/adminNav";
 import { trialDaysLeft } from "@/lib/billing";
+import { isUnnamedBusiness } from "@/lib/businessName";
 import { shouldShowOnboardingTour } from "@/lib/onboardingTour";
 import OnboardingTour from "@/components/OnboardingTour";
 import { forgetUiPref, useApplyUi } from "@/lib/uiTheme";
@@ -373,6 +374,16 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
       {/* "Yeni görünüme geç" daveti 2026-10-27'de kaldırıldı (v2 herkes
           için kalıcı). Bir sonraki sürümün kademeli açılışı Profil › Görünüm
           üzerinden yapılır (bkz. src/lib/uiVersion.ts). */}
+      {/* /kayit İşletme Adı sormaz — firma "Adsız İşletme" adıyla açılır,
+          ad Genel Ayarlar'dan girilene kadar burada istenir. */}
+      {!loading && user?.role === "admin" && isUnnamedBusiness(user.businessName) && !pathname.startsWith("/admin/settings") && (
+        <div className={v2
+          ? "border-b border-v2-line bg-v2-warning-bg px-4 py-2 text-center text-sm text-v2-warning-fg"
+          : "bg-amber-50 border-b border-amber-200 text-amber-800 text-sm text-center py-2 px-4"}>
+          İşletme adınız henüz girilmedi —{" "}
+          <Link href="/admin/settings" className="font-semibold underline">İşletme Adını Gir</Link>
+        </div>
+      )}
       {!loading && user?.role === "admin" && user.billingStatus === "trialing" && !pathname.startsWith("/admin/billing") && (
         <div className={v2
           ? "border-b border-v2-line bg-v2-warning-bg px-4 py-2 text-center text-sm text-v2-warning-fg"

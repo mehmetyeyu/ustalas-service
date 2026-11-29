@@ -3,7 +3,7 @@ import { verifyToken, getAuthUserByToken, type JwtPayload } from "@/lib/auth";
 import { canAccessPath, getDefaultAdminPath } from "@/lib/permissions";
 import { isBillingLocked } from "@/lib/billing";
 import { getClientIp } from "@/lib/clientIp";
-import { isRateLimited, loginRateLimit, registerRateLimit, bookingRateLimit, invoicePdfRateLimit } from "@/lib/rateLimit";
+import { isRateLimited, loginRateLimit, registerRateLimit, forgotPasswordRateLimit, resetPasswordRateLimit, bookingRateLimit, invoicePdfRateLimit } from "@/lib/rateLimit";
 import { ELEVIRE_HOSTNAME } from "@/lib/site";
 
 // elevire.yeyu.co'dan gelen, giriş yapmamış ziyaretçiler kök yolda ("/")
@@ -40,6 +40,8 @@ export async function middleware(request: NextRequest) {
       const limiter =
         pathname === "/api/auth/login" ? loginRateLimit :
         pathname === "/api/public/register" ? registerRateLimit :
+        pathname === "/api/public/forgot-password" ? forgotPasswordRateLimit :
+        pathname === "/api/public/reset-password" ? resetPasswordRateLimit :
         /^\/api\/public\/randevu\/[^/]+$/.test(pathname) ? bookingRateLimit :
         pathname.startsWith("/api/public/invoice-pdf/") ? invoicePdfRateLimit :
         null;

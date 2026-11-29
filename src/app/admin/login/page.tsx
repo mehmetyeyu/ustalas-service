@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getDefaultAdminPath } from "@/lib/permissions";
 import { useToast } from "@/components/ToastProvider";
+import PasswordInput from "@/app/elevire/PasswordInput";
 
 // Görünüm: elevire/AuthShell.tsx (landing ile aynı tema). Başlık sabit: Firma Kodu yazıldıkça firmanın adını gösteren önizleme
 // (eski /api/auth/branding, kimlik doğrulamasız) kaldırıldı — her girişte
@@ -17,6 +18,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // Hoş geldin / şifre sıfırlama mailindeki link Firma Kodunu taşır (?code=).
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get("code");
+    if (c && /^\d{6}$/.test(c)) setCode(c);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -64,7 +71,7 @@ export default function LoginPage() {
         </label>
         <label className="field">
           <span>Şifre</span>
-          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required />
+          <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" placeholder="••••••••" />
         </label>
         <label className="consent">
           <input type="checkbox" checked={rememberMe} onChange={(e) => setRememberMe(e.target.checked)} />
@@ -73,6 +80,7 @@ export default function LoginPage() {
         <button type="submit" disabled={loading} className="btn btn-primary">
           {loading ? "Giriş yapılıyor…" : "Giriş yap"}
         </button>
+        <a href="/sifremi-unuttum" className="auth-link">Şifremi veya Firma Kodumu unuttum</a>
       </form>
     </>
   );
