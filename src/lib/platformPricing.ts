@@ -1,5 +1,5 @@
 import pool from "./db";
-import { createPricingPlan, getPricingPlan } from "./iyzico";
+import { createPricingPlan, getPricingPlan, isPricingPlanNotFound } from "./iyzico";
 
 // Platform genelinde SABİT TL fiyatlandırma — bkz. database/schema.sql
 // platform_pricing notu. Kullanıcıları dolar kuruyla korkutmamak için USD/
@@ -58,8 +58,14 @@ export async function ensurePricingPlanRef(
       if (Number(plan.price) === price) {
         return { price, pricingPlanRef: existingRef };
       }
-    } catch {
-      // Referans iyzico'da artık bulunamıyor — aşağıda yeniden oluşturulur.
+      // Fiyat uyuşmuyor — aşağıda yeni plan oluşturulur.
+    } catch (err) {
+      // YALNIZCA iyzico "plan bulunamadı" derse yeniden oluşturulur. Anahtar
+      // reddi, ağ kesintisi, zaman aşımı gibi her başka hata olduğu gibi
+      // fırlatılır — yoksa geçici bir arızada iyzico'da gereksiz plan açılır
+      // ve kayıtlı referans boşuna değişirdi (2026-11-29 canlıda anahtar
+      // reddedildiğinde bu dal plan oluşturmaya kalkıyordu).
+      if (!isPricingPlanNotFound(err)) throw err;
     }
   }
 

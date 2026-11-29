@@ -37,9 +37,26 @@ function buildAuthHeader(uriPath: string, bodyStr: string): { authorization: str
 // bunu kesinleştiremedi. Sandbox anahtarlarıyla yapılacak ilk gerçek
 // çağrıda bu varsayım (aşağıdaki `unwrap`) doğrulanmalı; yanlışsa tek
 // düzeltme noktası burasıdır.
-function unwrap<T>(raw: { status?: string; errorMessage?: string; data?: T } & Record<string, unknown>, uriPath: string): T {
+// Hatanın türü çağırana taşınsın diye (ör. "plan bulunamadı" ile "anahtar
+// reddedildi" ayrı ele alınmalı, bkz. platformPricing.ensurePricingPlanRef).
+// Mesaj metni eskisiyle aynı.
+export class IyzicoError extends Error {
+  constructor(message: string, readonly httpStatus: number, readonly errorCode: string | null) {
+    super(message);
+    this.name = "IyzicoError";
+  }
+}
+
+// Sandbox'ta doğrulandı (2026-11-29): olmayan/bozuk plan referansı → HTTP 422,
+// errorCode "201050" ("Ödeme planı bulunamadı."). Yanlış anahtar → 401, kod "8".
+const PRICING_PLAN_NOT_FOUND = "201050";
+export function isPricingPlanNotFound(err: unknown): boolean {
+  return err instanceof IyzicoError && err.errorCode === PRICING_PLAN_NOT_FOUND;
+}
+
+function unwrap<T>(raw: { status?: string; errorMessage?: string; errorCode?: string; data?: T } & Record<string, unknown>, uriPath: string, httpStatus: number): T {
   if (raw.status === "failure") {
-    throw new Error(`iyzico hatası (${uriPath}): ${raw.errorMessage || "bilinmeyen hata"}`);
+    throw new IyzicoError(`iyzico hatası (${uriPath}): ${raw.errorMessage || "bilinmeyen hata"}`, httpStatus, raw.errorCode ? String(raw.errorCode) : null);
   }
   return (raw.data ?? (raw as unknown)) as T;
 }
@@ -84,9 +101,9 @@ async function iyzicoRequest<T = Record<string, unknown>>(
 
   const raw = await res.json();
   if (!res.ok) {
-    throw new Error(`iyzico hatası (${uriPath}): ${raw.errorMessage || res.statusText}`);
+    throw new IyzicoError(`iyzico hatası (${uriPath}): ${raw.errorMessage || res.statusText}`, res.status, raw.errorCode ? String(raw.errorCode) : null);
   }
-  return unwrap<T>(raw, uriPath);
+  return unwrap<T>(raw, uriPath, res.status);
 }
 
 // --- Ürün / Fiyat Planı (bkz. scripts/iyzico-setup.mjs — tek seferlik kurulum) ---
