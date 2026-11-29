@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { ensurePricingPlanRef } from "@/lib/platformPricing";
 import { upgradeSubscription, getPricingPlan } from "@/lib/iyzico";
 import { logBillingEvent } from "@/lib/billingEvents";
+import { isCronAuthorized } from "@/lib/cronAuth";
 
 const PRODUCT_REF = process.env.IYZICO_PRODUCT_REF;
 
@@ -12,9 +13,7 @@ const PRODUCT_REF = process.env.IYZICO_PRODUCT_REF;
 // URL'den tetiklenebilir (gerçek para tahsilat fiyatını değiştiren bir
 // işlem olduğundan bu KRİTİK).
 function isAuthorized(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  return request.headers.get("authorization") === `Bearer ${secret}`;
+  return isCronAuthorized(request.headers.get("authorization"));
 }
 
 // Fiyat artık USD/TCMB kuruyla değil, platform_pricing'teki SABİT TL

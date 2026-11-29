@@ -585,7 +585,7 @@ The response to the create calls:
 
 | field | type / enum |
 |---|---|
-| external_id | string |
+| external_id | string. **The GİB e-Fatura number** (e.g. `AA02026085416508`). The spec gives no description; [VERIFIED] on staging 2026-11-29: our stored number matched the number in the Paraşüt panel. Right after formalization the sales invoice's `invoice_no` can still be empty, so read the number from here. |
 | uuid | string (ETTN) |
 | env_uuid | string (envelope UUID) |
 | from_address, from_vkn | string |
@@ -596,6 +596,7 @@ The response to the create calls:
 | contact_name | string |
 | scenario | enum `basic`, `commercial` |
 | **status** | enum `waiting`, `failed`, `successful` |
+| status_code, status_message | string. Added to devhub.parasut.com/openapi.json on 2026-10-23. The GİB/integrator status code (e.g. `1300` = successful); `status` is derived from it. Either can be empty. `status_message` gives the reason when sending fails. |
 | gtb_ref_no, gtb_registration_no, gtb_export_date, response_note | export (e-İhracat) only |
 | issue_date | date |
 | is_expired, is_answerable | bool (the response window) |
@@ -688,6 +689,12 @@ Paraşüt product rules [PARASUT-KB [iptal-iade kılavuzu](https://www.parasut.c
   - The npm package's typings for other resources (for example inboxes and trackable jobs) do not match the official schema, so they look hand-written or guessed.
   - **Treat a webhooks endpoint as unconfirmed.** Ask Paraşüt.
 - With what is documented, everything is **polling**: trackable jobs, PDF readiness (204), e-Fatura `status` / `response_type`, and e-Arşiv `status`.
+- **Update 2026-11-29:** the newer spec (`https://devhub.parasut.com/openapi.json`) does have `Webhooks` endpoints: `GET/POST /{company_id}/webhooks`, plus `GET/PATCH/DELETE /{company_id}/webhooks/{id}`.
+  - Events: `sales_invoice` (create, update), `contact`, `product`, `purchase_bill`, `shipment_document`, `stock_movement`, `stock_update`, `company`, `inbound_e_invoice`. None of them fires when an e-document's status changes.
+  - Paraşüt sends `client_key` in the `X-Client-Key` header, and the `uri` must be HTTPS.
+  - Only clients made in the Developer Portal whose API package includes webhooks can use them; other clients get 403.
+  - Our client's package field is empty (checked 2026-11-29), so **we keep polling**.
+- The newer spec also adds `PATCH /e_invoices/{id}/resend`, which resends an e-Fatura whose status is `failed`; it returns a trackable job, and only certain `status_code` values are eligible. It also adds `GET /e_invoices/{id}/signed_ubl`, which returns the signed UBL XML or a 404 "not ready" response.
 
 ---
 
@@ -776,7 +783,7 @@ From community sources:
 5. **Rate limit scope:** Is 10 per 10 s per access token, per user, per company or per client_id? What status code and headers are returned when it is exceeded?
 6. **Sandbox:** Official sandbox base URL, how to obtain sandbox credentials, and whether e-documents in the sandbox go to the GİB test environment.
 7. **Multi-company access:** When a user's `/me` lists several companies, can one token act on all of them (by changing `company_id` in the path)? Is consent per company?
-8. **Webhooks:** Do `/{company_id}/webhooks` endpoints exist (they are referenced by community libraries but absent from the spec)? If so, which events (e-document status, e-Fatura response, payment)?
+8. **Webhooks:** ANSWERED 2026-11-29. They exist (see §12), but they depend on the API package, and our client's package does not include them.
 9. **e-Arşiv cancel via API:**
    - Does `DELETE /sales_invoices/{id}/cancel` cancel a formalized e-Arşiv within `cancellable_until`?
    - What happens for an e-Fatura?

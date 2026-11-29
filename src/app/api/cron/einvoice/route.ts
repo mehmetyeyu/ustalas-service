@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { isCronAuthorized } from "@/lib/cronAuth";
 import { runEInvoiceSweep } from "@/lib/einvoice/sweep";
 
 // Günlük e-Fatura bakımı (bağlantı tazeleme + takılı fatura süpürme, bkz.
@@ -7,16 +7,8 @@ import { runEInvoiceSweep } from "@/lib/einvoice/sweep";
 // gönderir; o olmadan bu uç herkese açık olurdu.
 export const maxDuration = 60;
 
-function isAuthorized(request: NextRequest): boolean {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) return false;
-  // Sabit zamanlı karşılaştırma (özetler eşit uzunlukta).
-  const digest = (v: string) => createHash("sha256").update(v).digest();
-  return timingSafeEqual(digest(request.headers.get("authorization") ?? ""), digest(`Bearer ${secret}`));
-}
-
 export async function GET(request: NextRequest) {
-  if (!isAuthorized(request)) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
+  if (!isCronAuthorized(request.headers.get("authorization"))) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
   try {
     // Süre sınırından önce bırak — kalanı ertesi gün süpürülür.
     const result = await runEInvoiceSweep(Date.now() + 45_000);

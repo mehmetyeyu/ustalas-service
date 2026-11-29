@@ -562,7 +562,11 @@ export async function retryInvoice(tenantId: number, invoiceId: number): Promise
      WHERE id = $1 AND tenant_id = $2 AND status = 'HATA'`,
     [invoiceId, tenantId]
   );
-  if (r.rowCount === 0) throw new InvoiceError("Yalnızca hatalı fatura tekrar denenebilir.", 409);
+  if (r.rowCount === 0) {
+    // Başka firmanın ya da olmayan fatura 404 — diğer uçlarla aynı.
+    if (!(await getInvoice(tenantId, invoiceId))) throw new InvoiceError("Fatura bulunamadı.", 404);
+    throw new InvoiceError("Yalnızca hatalı fatura tekrar denenebilir.", 409);
+  }
   return advanceInvoice(tenantId, invoiceId);
 }
 

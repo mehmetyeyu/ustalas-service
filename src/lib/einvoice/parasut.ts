@@ -84,7 +84,10 @@ function q(params: Record<string, string>): string {
   return "?" + new URLSearchParams(params).toString();
 }
 
-function toDocument(item: JsonApiItem, invoiceNo: string | null): ProviderDocument | null {
+// Belge numarası: e-Arşiv'de invoice_number, e-Fatura'da external_id
+// (GİB fatura no). Faturanın invoice_no'su yedek — staging 2026-11-29:
+// e-Fatura resmileşir resmileşmez okunduğunda invoice_no henüz boştu.
+export function toDocument(item: JsonApiItem, invoiceNo: string | null): ProviderDocument | null {
   const a = item.attributes ?? {};
   if (item.type === "e_archives") {
     return {
@@ -100,7 +103,7 @@ function toDocument(item: JsonApiItem, invoiceNo: string | null): ProviderDocume
     return {
       docType: "e_fatura",
       documentId: String(item.id),
-      gibInvoiceNo: invoiceNo,
+      gibInvoiceNo: str(a.external_id) ?? invoiceNo,
       ettn: str(a.uuid),
       cancellableUntil: null,
       responseType: str(a.response_type),
