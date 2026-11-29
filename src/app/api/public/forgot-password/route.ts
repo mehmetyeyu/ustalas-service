@@ -2,10 +2,10 @@ import { NextRequest, NextResponse, after } from "next/server";
 import { createHash, randomBytes } from "node:crypto";
 import pool from "@/lib/db";
 import { sendEmail } from "@/lib/email/send";
+import { isValidEmail } from "@/lib/email/validate";
 import { resetPasswordEmail, type ResetAccount } from "@/lib/email/templates";
 import { forgotPasswordPerEmailRateLimit, isRateLimited } from "@/lib/rateLimit";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TOKEN_TTL_MINUTES = 60;
 
 // Giriş sayfasındaki "Şifremi unuttum". Yalnızca kullanıcı adı bu e-posta
@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
   try {
     const { email } = await request.json();
     const emailTrimmed = String(email ?? "").trim();
-    if (!EMAIL_RE.test(emailTrimmed) || emailTrimmed.length > 150) {
+    if (!isValidEmail(emailTrimmed)) {
       return NextResponse.json({ error: "Geçerli bir e-posta adresi girin." }, { status: 400 });
     }
 

@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import pool from "@/lib/db";
 import { BCRYPT_COST } from "@/lib/password";
+import { PASSWORD_MAX_LENGTH } from "@/lib/email/validate";
 
 // "Şifremi unuttum" mailindeki linkle yeni şifre belirleme (bkz.
 // forgot-password). Token tek kullanımlık; kullanılınca kullanıcının diğer
@@ -19,6 +20,10 @@ export async function POST(request: NextRequest) {
     if (passwordStr.length < 6) {
       return NextResponse.json({ error: "Şifre en az 6 karakter olmalıdır." }, { status: 400 });
     }
+    if (passwordStr.length > PASSWORD_MAX_LENGTH) {
+      return NextResponse.json({ error: `Şifre en fazla ${PASSWORD_MAX_LENGTH} karakter olabilir.` }, { status: 400 });
+    }
+    if (tokenStr.length > 100) return NextResponse.json({ error: "Link geçersiz." }, { status: 400 });
 
     await client.query("BEGIN");
     const { rows } = await client.query<{ user_id: number; code: string }>(
