@@ -86,7 +86,8 @@ export interface EInvoiceProvider {
 // ise "Tekrar Dene" aynı sonucu verir (ör. geçersiz vergi no), kullanıcı
 // bilgiyi düzeltmelidir.
 export class ProviderError extends Error {
-  constructor(message: string, readonly retriable = true, readonly status?: number) {
+  // retryAfterSeconds: sağlayıcının istek sınırında (429) söylediği bekleme.
+  constructor(message: string, readonly retriable = true, readonly status?: number, readonly retryAfterSeconds?: number) {
     super(message);
     this.name = "ProviderError";
   }
@@ -100,7 +101,11 @@ export class ProviderAuthError extends ProviderError {
   }
 }
 
-// İstek sınırı (429) geçici: fatura HATA'ya düşmez, kaldığı adımdan sürer.
-export function staysInProgress(err: unknown): boolean {
-  return err instanceof ProviderError && !(err instanceof ProviderAuthError) && err.status === 429;
+// İstek sınırı (429) geçici: fatura HATA'ya düşmez, sağlayıcının söylediği
+// süre (yoksa 10 sn, en çok 60 sn) kilitli bekler, sonra kaldığı adımdan
+// sürer. Diğer hatalarda null.
+export function rateLimitHoldSeconds(err: unknown): number | null {
+  if (!(err instanceof ProviderError) || err instanceof ProviderAuthError || err.status !== 429) return null;
+  const s = err.retryAfterSeconds;
+  return s && s > 0 ? Math.min(Math.ceil(s) + 1, 60) : 10;
 }

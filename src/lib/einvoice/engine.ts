@@ -11,7 +11,7 @@ import { buildInvoiceAmounts, withinProviderTolerance, type InvoiceAmounts, type
 import { validateBuyer, type BuyerInput } from "./buyer";
 import { getConnection, getProvider, invoiceSeries, providerContext, type EInvoiceConnection } from "./connection";
 import { effectiveVatRate } from "./vat";
-import { ProviderAuthError, ProviderError, staysInProgress, type BuyerInfo, type EInvoiceProvider, type ProviderContext } from "./provider";
+import { ProviderAuthError, ProviderError, rateLimitHoldSeconds, type BuyerInfo, type EInvoiceProvider, type ProviderContext } from "./provider";
 import { ANONYMOUS_TCKN } from "../taxId";
 
 export type InvoiceStatus = "HAZIRLANIYOR" | "ISLENIYOR" | "RESMILESTI" | "HATA" | "IPTAL" | "REDDEDILDI";
@@ -329,6 +329,12 @@ async function release(invoiceId: number): Promise<void> {
   await pool.query("UPDATE invoices SET processing_until = NULL WHERE id = $1", [invoiceId]);
 }
 
+// Kilidi bırakmak yerine süreyi uzatır: claim() bu süre dolana kadar
+// faturayı almaz.
+async function holdUntil(invoiceId: number, seconds: number): Promise<void> {
+  await pool.query("UPDATE invoices SET processing_until = NOW() + make_interval(secs => $2) WHERE id = $1", [invoiceId, seconds]);
+}
+
 async function save(invoiceId: number, fields: Record<string, unknown>): Promise<void> {
   const keys = Object.keys(fields);
   // Anahtarlar bu dosyadaki sabit adlardır, kullanıcı girdisi değil.
@@ -520,6 +526,7 @@ async function recordPayments(provider: EInvoiceProvider, ctx: ProviderContext, 
 export async function advanceInvoice(tenantId: number, invoiceId: number, maxSteps = 6): Promise<InvoiceRow | null> {
   const inv = await claim(tenantId, invoiceId);
   if (!inv) return getInvoice(tenantId, invoiceId);
+  let holdSeconds: number | null = null;
   try {
     const conn = await requireActiveConnection(tenantId);
     const provider = getProvider(conn);
@@ -531,15 +538,18 @@ export async function advanceInvoice(tenantId: number, invoiceId: number, maxSte
     const message = err instanceof InvoiceError || err instanceof ProviderError ? err.message : "Beklenmeyen bir hata oluştu.";
     if (!(err instanceof InvoiceError || err instanceof ProviderError)) console.error("Fatura ilerletme hatası:", { invoiceId, err });
     if (err instanceof ProviderAuthError) await pool.query("UPDATE einvoice_connections SET status = 'reauth', last_error = $2 WHERE tenant_id = $1", [tenantId, message]);
-    // İstek sınırı (429) geçicidir: fatura HATA'ya düşmez, durumu korunur ve
-    // ekran yoklaması (birkaç sn sonra) ya da günlük bakım kaldığı adımdan
-    // sürdürür. Deneme sayılmaz — süpürmenin deneme sınırını tüketmesin.
-    // Staging 2026-11-27: resmileşmiş fatura PDF adımında 8 sn'lik 429 alıp
-    // HATA görünüyordu.
-    if (staysInProgress(err)) return getInvoice(tenantId, invoiceId);
+    // İstek sınırı (429) geçicidir: fatura HATA'ya düşmez, durumu korunur;
+    // Paraşüt'ün söylediği süre boyunca kilitli kalır (yoklama bu sürede
+    // Paraşüt'e gitmez, kayıttaki hâli döner), sonra kaldığı adımdan sürer.
+    // Deneme sayılmaz — süpürmenin deneme sınırını tüketmesin. Staging
+    // 2026-11-27/29: PDF adımında 8 sn'lik 429 HATA görünüyordu; beklemeden
+    // yoklanınca 7 satırlı filo faturası dakikalarca sınıra takılı kaldı.
+    holdSeconds = rateLimitHoldSeconds(err);
+    if (holdSeconds !== null) return getInvoice(tenantId, invoiceId);
     await pool.query("UPDATE invoices SET status = 'HATA', error_message = $2, attempts = attempts + 1, updated_at = NOW() WHERE id = $1", [invoiceId, message]);
   } finally {
-    await release(invoiceId);
+    if (holdSeconds !== null) await holdUntil(invoiceId, holdSeconds);
+    else await release(invoiceId);
   }
   return getInvoice(tenantId, invoiceId);
 }

@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useAddon, usePermission } from "@/app/admin/AuthContext";
 import { POLL_MAX_MS, pollDelay } from "@/lib/einvoice/poll";
 import { formatCurrency } from "@/lib/format";
 import { IssueInvoiceDialog } from "./IssueInvoiceDialog";
+import { RetryInvoiceButton } from "./RetryInvoiceButton";
 import { DOC_TYPE_LABELS, INVOICE_STATUS_LABELS } from "./OrderInvoiceCard";
 
 // Cari ekstredeki e-Fatura bölümü — filo aylık faturası (tasarım §8.2 madde
@@ -101,7 +101,12 @@ export function PeriodInvoiceSection({ customerId, month, monthLabel }: { custom
                 <span className={i.status === "HATA" ? "text-red-600" : i.status === "RESMILESTI" ? "text-green-700" : "text-v2-fg-muted"}>{INVOICE_STATUS_LABELS[i.status]}</span>
                 {i.status === "RESMILESTI" && <a href={`/api/invoices/${i.id}/pdf`} target="_blank" rel="noopener" className="font-medium text-v2-link hover:underline">PDF</a>}
               </span>
-              {i.status === "HATA" && i.error_message && <span className="w-full text-xs text-red-700 [overflow-wrap:anywhere]">{i.error_message} — <Link prefetch={false} href="/admin/invoices" className="underline">Faturalar</Link>&apos;dan tekrar deneyin.</span>}
+              {i.status === "HATA" && (
+                <span className="flex w-full items-center justify-between gap-3">
+                  <span className="text-xs text-red-700 [overflow-wrap:anywhere]">{i.error_message}</span>
+                  <RetryInvoiceButton invoiceId={i.id} onDone={() => { pollStart.current = null; load(); }} />
+                </span>
+              )}
             </li>
           ))}
         </ul>

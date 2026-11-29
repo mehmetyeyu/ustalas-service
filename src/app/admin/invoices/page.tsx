@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAddon, useAuth, useViewGuard } from "../AuthContext";
 import { useToast } from "@/components/ToastProvider";
 import { StickyScrollX } from "@/components/StickyScrollX";
 import { DOC_TYPE_LABELS, INVOICE_STATUS_LABELS } from "@/components/einvoice/OrderInvoiceCard";
+import { RetryInvoiceButton } from "@/components/einvoice/RetryInvoiceButton";
+import { POLL_MAX_MS, pollDelay } from "@/lib/einvoice/poll";
 import { formatCurrency } from "@/lib/format";
 
 // Faturalar (e-Fatura ek özelliği, docs/e-fatura-tasarim.md §8.5). Hatalı
@@ -65,6 +67,10 @@ export default function InvoicesPage() {
     return () => clearTimeout(t);
   }, [search]);
 
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+  const pollStart = useRef<number | null>(null);
+
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
@@ -78,7 +84,22 @@ export default function InvoicesPage() {
       .catch(() => { if (!cancelled) toast.error("Faturalar yüklenemedi."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [enabled, status, debounced, page, toast]);
+  }, [enabled, status, debounced, page, toast, reloadKey]);
+
+  // İşlenen faturalar (ör. "Tekrar Dene" sonrası): durum ucu faturayı ilerletir,
+  // liste sonra tazelenir (Cari Ekstre bölümündeki gibi, src/lib/einvoice/poll.ts).
+  const open = items.filter((i) => i.status === "HAZIRLANIYOR" || i.status === "ISLENIYOR").map((i) => i.id);
+  const openKey = open.join(",");
+  useEffect(() => {
+    if (!openKey) { pollStart.current = null; return; }
+    pollStart.current ??= Date.now();
+    if (Date.now() - pollStart.current > POLL_MAX_MS) return;
+    const t = setTimeout(async () => {
+      await Promise.all(openKey.split(",").map((id) => fetch(`/api/invoices/${id}/status`, { cache: "no-store" }).catch(() => null)));
+      reload();
+    }, pollDelay(pollStart.current));
+    return () => clearTimeout(t);
+  }, [openKey, items, reload]);
 
   if (!allowed) return null;
   if (!authLoading && !enabled) {
@@ -160,6 +181,7 @@ export default function InvoicesPage() {
                       <div className="font-medium text-v2-fg">{inv.buyer_name}</div>
                       {inv.plate_note && <div className="text-xs text-v2-fg-muted">{inv.plate_note}</div>}
                       {inv.status === "HATA" && inv.error_message && <div className="mt-1 max-w-xs text-xs text-red-600 [overflow-wrap:anywhere]">{inv.error_message}</div>}
+                      {inv.status === "HATA" && <div className="mt-2"><RetryInvoiceButton invoiceId={inv.id} onDone={() => { pollStart.current = null; reload(); }} /></div>}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-v2-fg-muted">{day(inv.issue_date)}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-v2-fg-muted">{inv.doc_type ? DOC_TYPE_LABELS[inv.doc_type] : "—"}</td>

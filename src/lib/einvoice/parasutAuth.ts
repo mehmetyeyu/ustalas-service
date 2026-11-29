@@ -207,7 +207,8 @@ export async function apiRequest(cfg: ParasutConfig, accessToken: string, path: 
   }
   if (res.status === 429) {
     const wait = res.headers.get("retry-after");
-    throw new ProviderError(`Paraşüt istek sınırı doldu${wait ? `, ${wait} sn sonra tekrar deneyin` : ""}.`, true, 429);
+    const seconds = Number(wait);
+    throw new ProviderError(`Paraşüt istek sınırı doldu${wait ? `, ${wait} sn sonra tekrar deneyin` : ""}.`, true, 429, seconds > 0 ? seconds : undefined);
   }
   return res;
 }

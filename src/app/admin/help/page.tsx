@@ -424,9 +424,9 @@ export default function HelpPage() {
               <SubHeading>Sonrası</SubHeading>
               <List>
                 <li><b>PDF Aç / İndir</b> faturayı Paraşüt&apos;ten alır. <b>WhatsApp</b> müşteriye hazır bir mesajla faturanın linkini gönderir; link 30 gün geçerlidir, fatura iptal edilirse çalışmaz.</li>
-                <li>Hata olursa kartta sebebi yazar: bilgiyi düzeltip <b>Tekrar Dene</b>, ya da <b>Vazgeç</b> (sipariş yeniden faturalanabilir olur). <b>Faturalar</b> sayfasında tüm faturalar listelenir, hatalılar en üsttedir.</li>
+                <li>Hata olursa kartta sebebi yazar: bilgiyi düzeltip <b>Tekrar Dene</b>, ya da <b>Vazgeç</b> (sipariş yeniden faturalanabilir olur). <b>Faturalar</b> sayfasında tüm faturalar listelenir, hatalılar en üsttedir; hatalı faturayı oradan da <b>Tekrar Dene</b> ile yeniden gönderebilirsiniz.</li>
                 <li><b>İptal:</b> e-Arşiv faturası kesildikten sonra 7 gün içinde karttan iptal edilebilir. e-Fatura&apos;nın iptali ve iadesi Paraşüt panelinden yapılır.</li>
-                <li><b>Filo / kurumsal müşteri:</b> Cari Ekstre ekranındaki e-Fatura bölümünden <b>Bu Ayı Faturala</b> ile o ayın faturalanmamış tüm siparişleri tek faturada kesilir; her satırda araç plakası ve iş günü yazar.</li>
+                <li><b>Filo / kurumsal müşteri:</b> Cari Ekstre ekranındaki e-Fatura bölümünden <b>Bu Ayı Faturala</b> ile o ayın faturalanmamış tüm siparişleri tek faturada kesilir. Plakalar fatura notunda listelenir (her satırın plakası ve iş günü Paraşüt&apos;teki kayıtta görünür, resmi PDF&apos;te yalnızca işlem adı yazar). Hata olursa bu bölümdeki <b>Tekrar Dene</b> ile yeniden gönderilir.</li>
                 <li>Personel için izinler Kullanıcılar sayfasından verilir: Faturalar görüntüle, fatura kes, iptal et. Bağlantı ayarları yalnızca Yönetici&apos;dedir.</li>
               </List>
             </Section>
