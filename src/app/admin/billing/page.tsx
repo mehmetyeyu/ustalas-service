@@ -304,7 +304,7 @@ function BillingPageContent() {
               fatura formu/onay kutusu da o durumda gizlenir, aksi halde
               hiçbir düğmeye bağlı olmadan anlamsızca ekranda kalırdı. */}
           {(!isActive || canSwitchPlanNow) && (
-            <div className="mb-6">
+            <div id="fatura-bilgileri" className="mb-6 scroll-mt-6">
               <InvoiceInfoForm
                 description="Yasal olarak ödemeden önce tamamlanması gerekiyor — abonelik/plan değişikliği faturası bu bilgilerle kesilecek. Genel Ayarlar sayfanızdan da güncelleyebilirsiniz."
                 onStatusChange={setInvoiceComplete}
@@ -326,6 +326,27 @@ function BillingPageContent() {
               &apos;ni okudum, kabul ediyorum; dijital hizmetin ödeme onayıyla birlikte hemen ifa edileceğini ve bu nedenle cayma hakkımın bulunmadığını biliyorum.
             </span>
           </label>
+          )}
+          {/* Abone Ol / Bu Plana Geç iki şart sağlanana kadar pasif — kullanıcı
+              nedenini bilmiyordu (fatura bilgileri doldurulmuş ama "Kaydet"e
+              basılmamış olabiliyor). Eksik adımlar düğmelerin hemen üstünde. */}
+          {(!isActive || canSwitchPlanNow) && (!invoiceComplete || !acceptedTerms) && (
+            <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+              <p className="font-medium">Abone olabilmek için:</p>
+              <ul className="mt-1 space-y-0.5">
+                <li>
+                  {invoiceComplete ? "✓" : "•"}{" "}
+                  {invoiceComplete ? (
+                    "Fatura bilgileri kaydedildi"
+                  ) : (
+                    <a href="#fatura-bilgileri" className="underline">Fatura bilgilerini doldurup &quot;Fatura Bilgilerini Kaydet&quot;e basın</a>
+                  )}
+                </li>
+                <li>
+                  {acceptedTerms ? "✓ Mesafeli Satış Sözleşmesi onaylandı" : "• Yukarıdaki Mesafeli Satış Sözleşmesi kutusunu işaretleyin"}
+                </li>
+              </ul>
+            </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {(["monthly", "yearly"] as const).map((key) => {

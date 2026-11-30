@@ -481,7 +481,7 @@ export default function HelpPage() {
           <Section id="abonelik" title="Abonelik" role="admin" lede="Panel aboneliğinizin yönetildiği sayfa — 7 günlük kartsız deneme sonrası Aylık veya Yıllık plana geçilir.">
             <List>
               <li>Ödeme, iyzico&apos;nun güvenli ödeme formunda alınır — kart bilgisi panelimize hiçbir zaman ulaşmaz.</li>
-              <li>Abone olmadan önce Fatura Bilgileri&apos;nin eksiksiz girilmiş ve Mesafeli Satış Sözleşmesi&apos;nin onaylanmış olması gerekir.</li>
+              <li>Abone olmadan önce Fatura Bilgileri&apos;nin eksiksiz girilip <b>Fatura Bilgilerini Kaydet</b>&apos;e basılmış ve Mesafeli Satış Sözleşmesi&apos;nin onaylanmış olması gerekir; eksik adım plan kartlarının üstündeki notta yazar, o zamana kadar Abone Ol pasiftir.</li>
               <li>Plan değişikliği yalnızca yenileme tarihinize birkaç gün kala yapılabilir; iptal ettiğinizde erişiminiz ödediğiniz dönemin sonuna kadar sürer.</li>
               <li>Deneme süreniz bitmeye yakınken panelde bir hatırlatma banner&apos;ı/penceresi görürsünüz.</li>
             </List>
