@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { notifySuperAdmins } from "@/lib/push";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 export async function GET(
   _request: NextRequest,
@@ -13,6 +14,7 @@ export async function GET(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const ticketResult = await pool.query(
       "SELECT id, subject, status, created_at, updated_at FROM support_tickets WHERE id = $1 AND tenant_id = $2",
       [id, user.tenantId]
@@ -48,6 +50,7 @@ export async function POST(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const body = await request.json();
     const message = String(body?.message ?? "").trim();
     if (!message) return NextResponse.json({ error: "Mesaj zorunludur." }, { status: 400 });
@@ -94,6 +97,7 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const body = await request.json();
     const status = String(body?.status ?? "");
     if (status !== "ACIK" && status !== "KAPALI") {

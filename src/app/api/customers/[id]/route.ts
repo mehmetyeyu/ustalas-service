@@ -4,6 +4,7 @@ import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { parseCorporateFields, parseCreditLimit, parseDiscountRate } from "@/lib/customers";
 import { plateNormalizeSql } from "@/lib/vehicles";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // Müşteri Detayı (kurumsal müşteri sayfası) — firma bilgisi, cari bakiye,
 // bu ayın toplamı ve filo araçları. Araç istatistikleri bu müşterinin KENDİ
@@ -16,6 +17,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   if (!hasPermission(user, "customers.view")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   const { id } = await params;
+  if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
   if (!/^\d+$/.test(id)) return NextResponse.json({ error: "Müşteri bulunamadı." }, { status: 404 });
   const canOrders = hasPermission(user, "orders.view");
   const canStorage = hasPermission(user, "storage.view");
@@ -103,6 +105,7 @@ export async function PATCH(
   if (!hasPermission(user, "customers.edit")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   const { id } = await params;
+  if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Geçersiz istek." }, { status: 400 });
   const { name, phone } = body;
@@ -220,6 +223,7 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
 
     // orders.customer_name FK değil (serbest metin) — aktif (BEKLEMEDE) siparişi
     // olan bir müşteri silinirse o sipariş dizindeki bağlantısını (isimden ibaret)

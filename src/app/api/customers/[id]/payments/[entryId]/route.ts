@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/permissions";
 import { validateManualLedgerInput, InvalidLedgerInputError } from "@/lib/customerLedger";
 import { resolveKasaId, InvalidKasaError } from "@/lib/kasalar";
 import { logAudit } from "@/lib/auditLog";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // Bir "Tahsilat Al / Borç Ekle" (MANUEL) kaydını düzeltir/siler — SIPARIS
 // tipi kayıtlar buradan asla elle değiştirilemez, onlar syncOrderLedger
@@ -23,6 +24,7 @@ export async function PUT(
 
   try {
     const { id, entryId } = await params;
+    if (!parseDbId(id) || !parseDbId(entryId)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const body = await request.json();
 
     const entryCheck = await pool.query<{ entry_type: string; payment_type: string | null; customer_name: string }>(
@@ -82,6 +84,7 @@ export async function DELETE(
 
   try {
     const { id, entryId } = await params;
+    if (!parseDbId(id) || !parseDbId(entryId)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
 
     const entryCheck = await pool.query<{ entry_type: string; direction: 1 | -1; amount: string; customer_name: string }>(
       `SELECT cle.entry_type, cle.direction, cle.amount, c.name AS customer_name

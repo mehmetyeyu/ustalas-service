@@ -4,6 +4,7 @@ import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { logAudit } from "@/lib/auditLog";
 import { formatPlate, isValidTrPlate, normalizePlate } from "@/lib/plate";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 const MAX_PLATES = 200;
 
@@ -26,6 +27,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   if (!hasPermission(user, "customers.edit")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   const { id } = await params;
+  if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
   try {
     const customer = await loadCorporate(id, user.tenantId!);
     if (!customer) return NextResponse.json({ error: "Müşteri bulunamadı." }, { status: 404 });
@@ -80,6 +82,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!hasPermission(user, "customers.edit")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   const { id } = await params;
+  if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
   const body = await request.json().catch(() => null);
   const rawPlates: unknown[] = Array.isArray(body?.plates) ? body.plates : [];
   const move = body?.move === true;

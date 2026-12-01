@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { parseServiceVatRate } from "@/lib/einvoice/vat";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 export async function PUT(
   request: NextRequest,
@@ -14,6 +15,7 @@ export async function PUT(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const body = await request.json();
     const { name, price, is_active, bookable, duration_minutes, tracks_size } = body;
     const vat = parseServiceVatRate(body);
@@ -59,6 +61,7 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const result = await pool.query("UPDATE services SET is_active = 0 WHERE id = $1 AND tenant_id = $2", [id, user.tenantId]);
     if (result.rowCount === 0) {
       return NextResponse.json({ error: "Hizmet bulunamadı." }, { status: 404 });

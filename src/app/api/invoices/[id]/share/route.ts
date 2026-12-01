@@ -5,6 +5,7 @@ import { buildWhatsAppUrl } from "@/lib/quoteDocument";
 import { getInvoice } from "@/lib/einvoice/engine";
 import { einvoiceErrorResponse, einvoiceUser } from "@/lib/einvoice/guard";
 import { createShareToken, SHARE_LINK_TTL_DAYS } from "@/lib/einvoice/shareLink";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // Resmileşmiş faturanın müşteriye gidecek WhatsApp mesajı: bizim imzalı PDF
 // linkimiz (bkz. src/lib/einvoice/shareLink.ts) + kısa özet. Telefon
@@ -14,6 +15,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if ("response" in g) return g.response;
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const inv = /^\d+$/.test(id) ? await getInvoice(g.user.tenantId, Number(id)) : null;
     if (!inv) return NextResponse.json({ error: "Fatura bulunamadı." }, { status: 404 });
     if (inv.status !== "RESMILESTI") return NextResponse.json({ error: "Yalnızca resmileşmiş fatura paylaşılabilir." }, { status: 409 });

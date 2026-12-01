@@ -5,19 +5,15 @@ import { hasPermission } from "@/lib/permissions";
 import { logAudit } from "@/lib/auditLog";
 import { computeQuoteTotals, isQuoteLocked, QUOTE_STATUS_LABELS, type QuoteStatus, type VatMode, type VatRate } from "@/lib/quotes";
 import { parseQuoteInput, writeQuoteLines, QuoteValidationError, isFkViolation } from "@/lib/quoteStore";
+import { parseDbId } from "@/lib/apiInput";
 
 const TODAY_SQL = "(NOW() AT TIME ZONE 'Europe/Istanbul')::date";
-
-function parseId(raw: string): number | null {
-  const id = Number(raw);
-  return Number.isInteger(id) && id > 0 ? id : null;
-}
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
   if (!hasPermission(user, "quotes.view")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
-  const id = parseId((await params).id);
+  const id = parseDbId((await params).id);
   if (!id) return NextResponse.json({ error: "Teklif bulunamadı." }, { status: 404 });
 
   try {
@@ -66,7 +62,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
   if (!hasPermission(user, "quotes.edit")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
-  const id = parseId((await params).id);
+  const id = parseDbId((await params).id);
   if (!id) return NextResponse.json({ error: "Teklif bulunamadı." }, { status: 404 });
 
   try {
@@ -132,7 +128,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
   if (!hasPermission(user, "quotes.edit")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
-  const id = parseId((await params).id);
+  const id = parseDbId((await params).id);
   if (!id) return NextResponse.json({ error: "Teklif bulunamadı." }, { status: 404 });
 
   try {
@@ -167,7 +163,7 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
   if (!hasPermission(user, "quotes.delete")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
-  const id = parseId((await params).id);
+  const id = parseDbId((await params).id);
   if (!id) return NextResponse.json({ error: "Teklif bulunamadı." }, { status: 404 });
 
   try {

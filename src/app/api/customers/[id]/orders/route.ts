@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // Müşteriler ekranındaki "Siparişler" görünümü için — orders.customer_name
 // serbest metin olduğundan (FK değil) müşterinin adıyla eşleştirilir. Liste
@@ -22,6 +23,7 @@ export async function GET(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const customerResult = await pool.query<{ name: string }>(
       "SELECT name FROM customers WHERE id = $1 AND tenant_id = $2",
       [id, user.tenantId]

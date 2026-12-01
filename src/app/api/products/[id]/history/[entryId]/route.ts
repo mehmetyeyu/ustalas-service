@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // Bir Fiyat Geçmişi (product_stock_entries) kaydındaki Alış/Satış fiyatını
 // düzeltir — sadece bu geçmiş satırını hedefler, ürünün güncel fiyatına
@@ -22,6 +23,7 @@ export async function PUT(
 
   try {
     const { id, entryId } = await params;
+    if (!parseDbId(id) || !parseDbId(entryId)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const { purchase_price, sale_price } = await request.json();
 
     if (purchase_price != null && purchase_price !== "" && (!Number.isFinite(Number(purchase_price)) || Number(purchase_price) < 0)) {

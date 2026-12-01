@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 export async function GET(
   _request: NextRequest,
@@ -13,6 +14,7 @@ export async function GET(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const result = await pool.query(
       `SELECT id, entry_date, quantity, purchase_price, sale_price, created_at
        FROM product_stock_entries WHERE product_id = $1 AND tenant_id = $2

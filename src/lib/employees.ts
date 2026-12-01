@@ -9,18 +9,9 @@ import { isValidEmail } from "@/lib/email/validate";
 export type EmployeeEntryKind = "MAAS" | "PRIM" | "ODEME";
 export const ENTRY_KIND_LABELS: Record<EmployeeEntryKind, string> = { MAAS: "Maaş", PRIM: "Prim", ODEME: "Ödeme" };
 
-// URL'deki id: yalnızca pozitif ve INT sütununa sığan tam sayı — yoksa null
-// (çağıran 404 verir). Sığmayan sayı Postgres'te taşma hatası (500) olurdu.
-export function parseDbId(raw: unknown): number | null {
-  const n = Number(raw);
-  return Number.isInteger(n) && n > 0 && n <= 2147483647 ? n : null;
-}
+import { asObject } from "./apiInput";
+export { asObject, parseDbId } from "./apiInput";
 
-// JSON gövdesi nesne değilse ("null", dizi, sayı) boş nesne — alan alan
-// doğrulama anlaşılır hata versin, TypeError ile 500 düşmesin.
-export function asObject(body: unknown): Record<string, unknown> {
-  return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
-}
 
 // Kuruşa yuvarlanmış tutar; 0 < tutar < 1e10 değilse null. Kontrol yuvarlamadan
 // SONRA — 0,001 kontrolden geçip 0'a yuvarlanınca DB CHECK'i 500 veriyordu.

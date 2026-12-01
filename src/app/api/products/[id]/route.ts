@@ -6,6 +6,7 @@ import { upsertDirectoryNames } from "@/lib/directories";
 import { normalizeYear } from "@/lib/productsExcel";
 import { syncSingleStockEntryPrice, syncMinStockThreshold } from "@/lib/productStock";
 import { toNullableNumber, toNullableText } from "@/lib/formValues";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // Sipariş Düzelt ekranında, zaten bir partiye bağlı (product_id dolu) bir
 // satırın güncel stok durumunu öğrenmek için kullanılır — stok Girişi/Çıkışı
@@ -21,6 +22,7 @@ export async function GET(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const result = await pool.query(
       "SELECT id, stock_qty FROM products WHERE id = $1 AND tenant_id = $2",
       [id, user.tenantId]
@@ -45,6 +47,7 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const body = await request.json();
     const {
       code, brand, size_desc, season, supplier, location, barcode, production_week, production_year,
@@ -211,6 +214,7 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const result = await pool.query("DELETE FROM products WHERE id = $1 AND tenant_id = $2 RETURNING id", [id, user.tenantId]);
     if (result.rowCount === 0) {
       return NextResponse.json({ error: "Ürün bulunamadı." }, { status: 404 });

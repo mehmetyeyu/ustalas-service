@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { getPaymentDetailsByConversationId } from "@/lib/iyzico";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 export interface PaymentHistoryRow {
   date: number | null;
@@ -50,6 +51,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   if (!user || user.role !== "super_admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   const { id } = await params;
+  if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
   const tenantId = Number(id);
   if (!Number.isInteger(tenantId)) return NextResponse.json({ error: "Geçersiz firma." }, { status: 400 });
 

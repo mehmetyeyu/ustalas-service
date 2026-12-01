@@ -12,6 +12,7 @@ import { syncOrderLedger, LedgerCustomerRequiredError, cariStatusNote, isCariPai
 import { createKasaResolver, InvalidKasaError } from "@/lib/kasalar";
 import { logAudit } from "@/lib/auditLog";
 import { linkVehicle } from "@/lib/vehicles";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 interface EditLineInput {
   id?: number;
@@ -39,6 +40,7 @@ export async function GET(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const orderResult = await pool.query(
       // storage_record: bu siparişten "Depoya Al" ile açılmış depo kaydı.
       `SELECT o.*, CASE WHEN $3::boolean THEN (
@@ -109,6 +111,7 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
@@ -176,6 +179,7 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const { payments, payment_note } = await request.json();
     // Ödeme Notu — ör. "Fatura Edildi" ile kapatırken fatura numarası gibi
     // bir bilgi. Tamamen opsiyonel, kapatma başarısını hiç etkilemez; alan
@@ -315,6 +319,7 @@ export async function PUT(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const body = await request.json();
     const { plate, customer_name, customer_phone, notes, lines, payments, custom_order_no, payment_note } = body;
     // "Aracı Getiren" yalnızca gönderildiyse güncellenir (eski istemci

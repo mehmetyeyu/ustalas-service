@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { convertAppointmentToOrder, AppointmentNotFoundError, AppointmentAlreadyConvertedError, CustomOrderNoRequiredError } from "@/lib/appointments";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // İki kaynağı da ilgilendiriyor (randevuyu onaylıyorsun + bir sipariş
 // oluşturuyorsun) — bkz. src/app/api/customers/[id]/orders/route.ts'teki
@@ -19,6 +20,7 @@ export async function POST(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     // Gövde boş olabilir (firma Sipariş No'yu elle girmiyorsa) — bu yüzden
     // request.json() başarısız olursa sessizce boş nesneye düşülür.
     const { custom_order_no } = await request.json().catch(() => ({ custom_order_no: undefined }));

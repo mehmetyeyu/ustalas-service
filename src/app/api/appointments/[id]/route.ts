@@ -4,6 +4,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { notifyCustomerAppointmentConfirmed } from "@/lib/whatsapp";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 const APPROVAL_STATUSES = new Set(["ONAYLANDI", "REDDEDILDI", "GELMEDI", "IPTAL"]);
 
@@ -23,6 +24,7 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const body = await request.json();
     const { status, plate, customer_name, customer_phone, service_id, requested_at, notes } = body;
 
@@ -117,6 +119,7 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const result = await pool.query("DELETE FROM appointments WHERE id = $1 AND tenant_id = $2", [id, user.tenantId]);
     if (result.rowCount === 0) return NextResponse.json({ error: "Randevu bulunamadı." }, { status: 404 });
     return NextResponse.json({ success: true });

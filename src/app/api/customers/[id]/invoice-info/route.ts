@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { getAuthUser, hasUserAddon } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { INVOICE_INFO_FIELDS, parseInvoiceInfo } from "@/lib/customers";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // Müşterinin fatura bilgileri (vergi no, vergi dairesi, adres, il/ilçe,
 // e-posta). Müşteri formunun PATCH'inden ayrı: o uç kurumsal işaret, cari
@@ -18,6 +19,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   }
 
   const { id } = await params;
+  if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
   if (!/^\d+$/.test(id)) return NextResponse.json({ error: "Müşteri bulunamadı." }, { status: 404 });
   const parsed = parseInvoiceInfo(await request.json().catch(() => ({})));
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });

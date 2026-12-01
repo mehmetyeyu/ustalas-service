@@ -7,6 +7,7 @@ import { formatPlate, isValidTrPlate } from "@/lib/plate";
 import { plateNormalizeSql } from "@/lib/vehicles";
 import { parseStatementMonth, statementExcelSheet, statementFileName, statementOpenItems, STATEMENT_EXCEL_FORMAT, type Statement, type StatementEntry, type StatementOpeningRow, type StatementOrderDetail } from "@/lib/statement";
 import { DEFAULT_ORDER_LINE_DISPLAY, sanitizeOrderLineDisplay } from "@/lib/orderLineDisplay";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // Excel "Ürün & Hizmet": siparişin (o) satırları — gösterim firma tercihi.
 const ORDER_LINES_SQL = `(SELECT json_agg(json_build_object(
@@ -34,6 +35,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   const { id } = await params;
+  if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
   if (!/^\d+$/.test(id)) return NextResponse.json({ error: "Müşteri bulunamadı." }, { status: 404 });
   const period = parseStatementMonth(request.nextUrl.searchParams.get("month"));
   if (!period) return NextResponse.json({ error: "Geçersiz dönem (YYYY-AA)." }, { status: 400 });

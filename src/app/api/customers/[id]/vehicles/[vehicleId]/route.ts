@@ -4,6 +4,7 @@ import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { logAudit } from "@/lib/auditLog";
 import { formatPlate } from "@/lib/plate";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // Aracı firmadan çıkarır — araç kaydı ve geçmişi kalır, yalnızca firma
 // bağlantısı kopar.
@@ -16,6 +17,7 @@ export async function DELETE(
   if (!hasPermission(user, "customers.edit")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   const { id, vehicleId } = await params;
+  if (!parseDbId(id) || !parseDbId(vehicleId)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
   if (!/^\d+$/.test(id) || !/^\d+$/.test(vehicleId)) {
     return NextResponse.json({ error: "Araç bulunamadı." }, { status: 404 });
   }

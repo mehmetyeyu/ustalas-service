@@ -4,6 +4,7 @@ import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { validateManualCashLedgerInput, InvalidCashLedgerInputError } from "@/lib/cashLedger";
 import { assertKasaBelongsToTenant, InvalidKasaError } from "@/lib/kasalar";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // Bir manuel kasa hareketini düzenler/siler. cash_ledger_entries'teki her
 // satır zaten MANUEL'dir (bkz. src/app/api/kasa/route.ts) — customer_ledger
@@ -24,6 +25,7 @@ export async function PUT(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const body = await request.json();
 
     const entryCheck = await pool.query<{ transfer_pair_id: number | null }>(
@@ -77,6 +79,7 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const client = await pool.connect();
     try {
       await client.query("BEGIN");

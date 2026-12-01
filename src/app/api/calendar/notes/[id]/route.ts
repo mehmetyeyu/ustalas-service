@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -15,6 +16,7 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const body = await request.json();
     const noteDate = String(body?.note_date ?? "");
     const title = String(body?.title ?? "").trim();
@@ -49,6 +51,7 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const result = await pool.query(
       "DELETE FROM calendar_notes WHERE id = $1 AND tenant_id = $2 RETURNING id",
       [id, user.tenantId]

@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { ADDON_LABELS, isAddon } from "@/lib/addons";
 import { logBillingEvent } from "@/lib/billingEvents";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // Ücretli ek özelliği elle açar ("Hediye Et", source='grant' — ör. Ustalas)
 // ya da geri alır (iade/fraud/elle). Satır silinmez: geri alınca revoked_at
@@ -18,6 +19,7 @@ export async function POST(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const tenantId = Number(id);
     const body = await request.json().catch(() => ({}));
     const { addon, action } = body as { addon?: unknown; action?: unknown };

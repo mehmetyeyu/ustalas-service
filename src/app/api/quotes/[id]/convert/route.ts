@@ -5,13 +5,15 @@ import { hasPermission } from "@/lib/permissions";
 import { logAudit } from "@/lib/auditLog";
 import { InsufficientStockError } from "@/lib/productStock";
 import { convertQuoteToOrder, QuoteConvertError } from "@/lib/quoteStore";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 // Teklif → sipariş. Kurallar src/lib/quoteStore.ts convertQuoteToOrder'da.
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
   if (!hasPermission(user, "quotes.convert")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
-  const id = Number((await params).id);
+  const id = parseDbId((await params).id);
+  if (!id) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
   if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: "Teklif bulunamadı." }, { status: 404 });
 
   try {

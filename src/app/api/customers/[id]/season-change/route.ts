@@ -8,6 +8,7 @@ import { resolveServiceIds } from "@/lib/serviceCatalog";
 import { getCustomOrderNoEnabled } from "@/lib/settings";
 import { todayIstanbul } from "@/lib/quotes";
 import { parseSeasonChangeInput, SeasonChangeValidationError } from "@/lib/seasonChange";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 class SeasonChangeError extends Error {
   constructor(message: string, public status = 400) { super(message); }
@@ -26,6 +27,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!hasPermission(user, "storage.edit")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   const { id } = await params;
+  if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
   if (!/^\d+$/.test(id)) return NextResponse.json({ error: "Müşteri bulunamadı." }, { status: 404 });
 
   let input;

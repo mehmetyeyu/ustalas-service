@@ -5,6 +5,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { ALLOWED_ROLES } from "@/lib/roles";
 import { isValidPermissionKey } from "@/lib/permissions";
+import { asObject } from "@/lib/apiInput";
 
 export async function GET() {
   const user = await getAuthUser();
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
   if (user.role !== "admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { username, password, role, permissions } = await request.json();
+    const { username, password, role, permissions } = asObject(await request.json().catch(() => null));
 
     if (!username || !String(username).trim()) {
       return NextResponse.json({ error: "Kullanıcı adı zorunludur." }, { status: 400 });
@@ -39,7 +40,7 @@ export async function POST(request: NextRequest) {
     if (!password || String(password).length < 6) {
       return NextResponse.json({ error: "Şifre en az 6 karakter olmalıdır." }, { status: 400 });
     }
-    if (!ALLOWED_ROLES.includes(role)) {
+    if (typeof role !== "string" || !ALLOWED_ROLES.includes(role)) {
       return NextResponse.json({ error: "Geçersiz rol." }, { status: 400 });
     }
     // permissions sadece staff için anlamlı — admin zaten her zaman tam
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
       perms = permissions;
     }
 
-    const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+    const passwordHash = await bcrypt.hash(String(password), BCRYPT_COST);
 
     const result = await pool.query(
       `INSERT INTO users (tenant_id, username, password_hash, role, permissions)

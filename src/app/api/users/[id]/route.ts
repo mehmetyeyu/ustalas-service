@@ -7,6 +7,7 @@ import { getAuthUser } from "@/lib/auth";
 import { ALLOWED_ROLES } from "@/lib/roles";
 import { isValidPermissionKey } from "@/lib/permissions";
 import { logAudit } from "@/lib/auditLog";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 export async function PATCH(
   request: NextRequest,
@@ -18,6 +19,7 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const { role, password, username, unlock, forceLogout, isActive, permissions } = await request.json();
 
     if (
@@ -181,6 +183,7 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
 
     if (Number(id) === authUser.userId) {
       return NextResponse.json({ error: "Kendi hesabınızı silemezsiniz." }, { status: 400 });

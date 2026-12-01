@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 
 export async function PATCH(
   request: NextRequest,
@@ -13,6 +14,7 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const { name } = await request.json();
     if (!name || !String(name).trim()) {
       return NextResponse.json({ error: "Tedarikçi adı zorunludur." }, { status: 400 });
@@ -39,6 +41,7 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
     const result = await pool.query("DELETE FROM suppliers WHERE id = $1 AND tenant_id = $2", [id, user.tenantId]);
     if (result.rowCount === 0) {
       return NextResponse.json({ error: "Tedarikçi bulunamadı." }, { status: 404 });
