@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { UI_PREF_COOKIE, uiPrefCookieOptions, uiPrefCookieValue } from "@/lib/uiThemeBoot";
 import { resolveUiVersion, selectableUiVersions } from "@/lib/uiVersion";
+import { supportForbidden } from "@/lib/supportSession";
 
 // Panel görünümü tercihleri (bkz. database/schema.sql ui_version notu):
 // ui_version ve ui_theme ('system' | 'light' | 'dark'). Kullanıcı başına
@@ -11,6 +12,8 @@ import { resolveUiVersion, selectableUiVersions } from "@/lib/uiVersion";
 // sürüme (v1) dönülemez (bkz. src/lib/uiVersion.ts).
 export async function PATCH(request: NextRequest) {
   const user = await getAuthUser();
+  const supportDenied = supportForbidden(user);
+  if (supportDenied) return supportDenied;
   if (!user) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
 
   const body = (await request.json().catch(() => null)) ?? {};

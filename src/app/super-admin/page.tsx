@@ -11,6 +11,7 @@ import type { ConsistencyCheckResult, OrphanedSubscription } from "@/app/api/sup
 import { trIncludes } from "@/lib/trSearch";
 import { StickyScrollX } from "@/components/StickyScrollX";
 import { ADDONS, ADDON_LABELS, isAddon, type Addon } from "@/lib/addons";
+import { MfaCard } from "@/components/superadmin/MfaCard";
 
 // paymentStatus'un tam değer haritası iyzico tarafından dokümante edilmemiş
 // — gerçek başarılı ödemelerde gözlemlenen tek değer "SUCCESS" (bkz.
@@ -185,6 +186,25 @@ export default function SuperAdminPage() {
   // Kalıcı silme — geri alınamaz, bu yüzden plain confirm() yerine firma
   // adını yazarak onaylatan ayrı bir modal (bkz. handleDeleteTenant).
   const [deletingTenant, setDeletingTenant] = useState<Tenant | null>(null);
+  // Destek oturumu (bkz. src/lib/supportSession.ts): firmaya 10 dk giriş.
+  const [supportTenant, setSupportTenant] = useState<Tenant | null>(null);
+  const [supportAllowEdit, setSupportAllowEdit] = useState(false);
+  const [supportReason, setSupportReason] = useState("");
+  const [supportStarting, setSupportStarting] = useState(false);
+  async function startSupportSession() {
+    if (!supportTenant) return;
+    setSupportStarting(true);
+    try {
+      const r = await fetch(`/api/super-admin/tenants/${supportTenant.id}/support-session`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ allow_edit: supportAllowEdit, reason: supportReason }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { toast.error(d.error || "Giriş yapılamadı."); return; }
+      window.location.assign(d.redirect || "/admin/orders");
+    } finally {
+      setSupportStarting(false);
+    }
+  }
   const [deleteConfirmName, setDeleteConfirmName] = useState("");
   // Firma hâlâ ödenmiş bir dönemin içindeyse (billing_period_ends_at ileri
   // bir tarihse) ekstra bir "eminim" onayı — silme, kullanım hakkı devam
@@ -488,6 +508,7 @@ export default function SuperAdminPage() {
 
   return (
     <div>
+      <MfaCard />
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl font-bold text-gray-800">Firmalar</h2>
         <div className="flex items-center gap-3">
@@ -692,6 +713,14 @@ export default function SuperAdminPage() {
                       ))}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
+                      {t.is_active && (
+                        <button
+                          onClick={() => { setSupportTenant(t); setSupportAllowEdit(false); setSupportReason(""); }}
+                          className="text-xs font-semibold text-purple-700 hover:text-purple-900 mr-3"
+                        >
+                          Giriş Yap
+                        </button>
+                      )}
                       <button
                         onClick={() => openPayments(t)}
                         className="text-xs font-medium text-blue-600 hover:text-blue-800 mr-3"
@@ -862,6 +891,39 @@ export default function SuperAdminPage() {
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {supportTenant && (
+        <div role="dialog" aria-modal="true" aria-label="Firmaya giriş yap" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h2 className="text-xl font-bold text-gray-800">{supportTenant.name} olarak giriş yap</h2>
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-gray-600">
+              <li>Firmanın ana yöneticisi olarak en fazla <b>10 dakika</b> paneline girersiniz; süre dolunca Süper Admin&apos;e dönülür.</li>
+              <li>Giriş ve çıkış firmanın <b>Aktivite Geçmişi</b>&apos;nde &quot;destek&quot; olarak görünür.</li>
+            </ul>
+            <label className="mt-4 flex items-start gap-2 rounded-lg border border-gray-200 p-3 text-sm">
+              <input type="checkbox" checked={supportAllowEdit} onChange={(e) => setSupportAllowEdit(e.target.checked)} className="mt-0.5" />
+              <span><b>Düzenleme izni ver</b><span className="block text-gray-500">İşaretlenmezse salt okunur: görürsünüz ama kaydedemez/silemezsiniz. Yapılan değişiklikler adınızla kayda geçer.</span></span>
+            </label>
+            {supportAllowEdit && (
+              <div className="mt-3">
+                <label htmlFor="support-reason" className="mb-1 block text-sm font-medium text-gray-700">Sebep (firmanın Aktivite Geçmişi&apos;nde görünür)</label>
+                <input
+                  id="support-reason" value={supportReason} onChange={(e) => setSupportReason(e.target.value)} maxLength={500}
+                  placeholder="Ör. Destek talebi #42: yanlış girilen siparişi düzeltme"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                />
+              </div>
+            )}
+            <p className="mt-3 text-xs text-gray-500">Kullanıcı yönetimi, şifreler, e-Fatura bağlantısı ve abonelik destek oturumunda hiçbir zaman değiştirilemez.</p>
+            <div className="mt-6 flex gap-3">
+              <button type="button" onClick={() => setSupportTenant(null)} className="flex-1 rounded-lg border border-gray-300 py-2.5 font-medium text-gray-700 hover:bg-gray-50">Vazgeç</button>
+              <button type="button" onClick={startSupportSession} disabled={supportStarting || (supportAllowEdit && supportReason.trim().length < 5)} className="flex-1 rounded-lg bg-purple-700 py-2.5 font-semibold text-white hover:bg-purple-800 disabled:opacity-50">
+                {supportStarting ? "Açılıyor..." : supportAllowEdit ? "Düzenleyerek Gir" : "Salt Okunur Gir"}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -29,6 +29,7 @@ export const TENANT_ID_TABLES_IN_DELETE_ORDER = [
   "iyzico_payments",
   "billing_events",
   "audit_log",
+  "support_sessions",
   "appointments",
   "customer_ledger_entries",
   "cash_ledger_entries",

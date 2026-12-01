@@ -24,6 +24,8 @@ export async function GET() {
     // ek istek atmadan karar verir.
     addons: ADDONS.filter((a) => hasUserAddon(user, a)),
     is_primary_admin: user.isPrimaryAdmin ?? false, onboarding_tour_completed_at: user.onboardingTourCompletedAt ?? null,
+    // Süper Admin destek oturumu (bkz. src/lib/supportSession.ts) — şerit ve geri sayım.
+    support: user.support ? { by: user.support.byUsername, read_only: user.support.readOnly, exp_ms: user.support.expMs } : null,
     ui_version: user.uiVersion ?? CURRENT_UI_VERSION, ui_theme: user.uiTheme ?? "system", ui_beta_version: user.uiBetaVersion ?? null,
     ...settings,
   });

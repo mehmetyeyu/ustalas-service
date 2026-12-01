@@ -9,12 +9,15 @@ import { isValidPermissionKey } from "@/lib/permissions";
 import { logAudit } from "@/lib/auditLog";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 import { invalidBody, readJson } from "@/lib/apiBody";
+import { supportForbidden } from "@/lib/supportSession";
 
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const authUser = await getAuthUser();
+  const supportDenied = supportForbidden(authUser);
+  if (supportDenied) return supportDenied;
   if (!authUser) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
   if (authUser.role !== "admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
@@ -181,6 +184,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const authUser = await getAuthUser();
+  const supportDenied = supportForbidden(authUser);
+  if (supportDenied) return supportDenied;
   if (!authUser) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
   if (authUser.role !== "admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 

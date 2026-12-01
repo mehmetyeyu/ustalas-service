@@ -5,6 +5,7 @@ import { isBillingLocked } from "@/lib/billing";
 import { getClientIp } from "@/lib/clientIp";
 import { isRateLimited, loginRateLimit, registerRateLimit, forgotPasswordRateLimit, resetPasswordRateLimit, bookingRateLimit, invoicePdfRateLimit } from "@/lib/rateLimit";
 import { ELEVIRE_HOSTNAME } from "@/lib/site";
+import { supportBlockReason } from "@/lib/supportSession";
 
 // elevire.yeyu.co'dan gelen, giriş yapmamış ziyaretçiler kök yolda ("/")
 // dahili sipariş aracı yerine doğrudan landing sayfasına (/elevire)
@@ -38,7 +39,7 @@ export async function middleware(request: NextRequest) {
     // istek engellenmez (bkz. src/lib/rateLimit.ts fail-open).
     if (request.method === "POST" || pathname.startsWith("/api/public/invoice-pdf/")) {
       const limiter =
-        pathname === "/api/auth/login" ? loginRateLimit :
+        pathname === "/api/auth/login" || pathname === "/api/auth/mfa" ? loginRateLimit :
         pathname === "/api/public/register" ? registerRateLimit :
         pathname === "/api/public/forgot-password" ? forgotPasswordRateLimit :
         pathname === "/api/public/reset-password" ? resetPasswordRateLimit :
@@ -86,10 +87,20 @@ export async function middleware(request: NextRequest) {
       requestHeaders.set("x-auth-user", JSON.stringify(verifiedUser));
     }
 
+    // Süper Admin destek oturumu (src/lib/supportSession.ts): salt okunurda
+    // yazma, her durumda şifre/abonelik/bildirim değişikliği reddedilir.
+    if (verifiedUser?.support) {
+      const reason = supportBlockReason(pathname, request.method, verifiedUser.support.readOnly);
+      if (reason) return NextResponse.json({ error: reason }, { status: 403 });
+    }
+
     if (
       !exempt &&
       verifiedUser &&
       verifiedUser.role !== "super_admin" &&
+      // Destek oturumu kilitli (aboneliği bitmiş) firmayı da görebilir; bu
+      // firmanın kilidini açmaz, yalnızca bu oturumu muaf tutar.
+      !verifiedUser.support &&
       verifiedUser.tenantId != null &&
       isBillingLocked({ billing_status: verifiedUser.billingStatus ?? null, trial_ends_at: verifiedUser.trialEndsAt ?? null, billing_cancel_at_period_end: verifiedUser.billingCancelAtPeriodEnd, billing_period_ends_at: verifiedUser.billingPeriodEndsAt })
     ) {

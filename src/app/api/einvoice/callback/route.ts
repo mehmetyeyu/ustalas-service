@@ -7,6 +7,7 @@ import { einvoiceUser } from "@/lib/einvoice/guard";
 import { ProviderAuthError, ProviderError } from "@/lib/einvoice/provider";
 import { apiRequest, exchangeCode, parasutConfig, parseMeCompanies, type ParasutCompany } from "@/lib/einvoice/parasutAuth";
 import { readFlowState, settingsRedirect } from "@/lib/einvoice/oauthFlow";
+import { supportForbidden } from "@/lib/supportSession";
 
 // Paraşüt girişinden dönüş: state + çerez doğrulanır, kod token'a çevrilir,
 // /me ile kullanıcının fatura yazma yetkisi olan firmaları bulunur. Tek firma
@@ -14,6 +15,9 @@ import { readFlowState, settingsRedirect } from "@/lib/einvoice/oauthFlow";
 export async function GET(request: NextRequest) {
   const g = await einvoiceUser("admin");
   if ("response" in g) return settingsRedirect(request, { error: "Oturumunuz kapanmış ya da yetkiniz yok, tekrar deneyin." });
+  // Destek oturumunda e-Fatura sağlayıcı bağlantısı değiştirilemez.
+  const supportDenied = supportForbidden(g.user);
+  if (supportDenied) return supportDenied;
   const flow = readFlowState(request);
   const q = request.nextUrl.searchParams;
   if (!flow || flow.state !== q.get("state") || flow.tenantId !== g.user.tenantId || flow.userId !== g.user.userId) {

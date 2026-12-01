@@ -6,6 +6,7 @@ import { getAuthUser } from "@/lib/auth";
 import { ALLOWED_ROLES } from "@/lib/roles";
 import { isValidPermissionKey } from "@/lib/permissions";
 import { asObject } from "@/lib/apiInput";
+import { supportForbidden } from "@/lib/supportSession";
 
 export async function GET() {
   const user = await getAuthUser();
@@ -28,6 +29,8 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const user = await getAuthUser();
+  const supportDenied = supportForbidden(user);
+  if (supportDenied) return supportDenied;
   if (!user) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 

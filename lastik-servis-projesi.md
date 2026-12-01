@@ -442,6 +442,27 @@ Stok durumundan bağımsız, geriye dönük tam hareket kaydı — iki tür sat�
 
 **İlgili güvenlik düzeltmesi:** bu panelden Pasif yapılan bir firmanın kullanıcılarının, ilk API çağrısına kadar kısa süre sayfa kabuğunu görmeye devam edebildiği bir sorun bu çalışmayla aynı dönemde bulunup düzeltildi — bkz. Güvenlik Notları.
 
+
+**Destek oturumu — "Giriş Yap" (2026-12-01):** firma satırında Ödemeler'in yanında (yalnızca aktif firmalarda). Süper admin, firmanın **ana yöneticisi** adına en fazla **10 dakikalık** bir oturum açar (`POST /api/super-admin/tenants/:id/support-session`, `src/lib/supportSession.ts`). Kullanıcı kararları: varsayılan **salt okunur** (onay penceresinde "Düzenleme izni ver" işaretlenirse tam yetki); giriş/çıkış firmanın Aktivite Geçmişi'nde (`support.start` / `support.end`) görünür.
+- JWT'de imzalı `support` iddiası (`byUserId`, `byUsername`, `readOnly`, `expMs`; JWT ömrü de 10 dk). `getAuthUserByToken` her istekte açan süper adminin hâlâ aktif olduğunu ve sürenin dolmadığını kontrol eder; kullanıcı adı `"<süper admin> (destek)"` olur → bu oturumdaki her işlem kayıtlara destek adıyla düşer. Firma şifresine dokunulmaz.
+- Süper adminin kendi oturumu `support_return_token` (HttpOnly) çerezinde saklanır; "Süper Admin'e dön" / süre dolunca (şeritteki geri sayım) `POST /api/auth/support-end` onu geri yükler. Panelde ve sipariş ekranında kapatılamaz mor şerit; çıkış düğmeleri destek oturumunda "dön" gibi davranır; `/api/auth/logout` dönüş çerezini de siler.
+- Middleware: salt okunurda tüm yazma istekleri 403 (oturumu bitirme ve çıkış hariç). Düzenleme izni olsa da şifre/kullanıcı adı/tercih, `/api/billing/*`, `/api/push/*` ve tanıtım turu değişmez. Abonelik kilidi (402) destek oturumunu durdurmaz (kilitli firma incelenebilir; firmanın kilidi açılmaz). Pasif firmaya giriş yapılamaz (409); destek oturumundan ikinci oturum ya da süper admin uçları açılamaz.
+- Doğrulama: geçici bir süper adminle 26 senaryo (dev): açma, /me, okuma serbest, salt okunurda yazma ve şifre 403, süper admin uçları 403, Aktivite Geçmişi kayıtları, dönüş, düzenlemeli oturumda yazma ve destek adıyla kayıt, abonelik ödemesi 403, süper admin pasifleşince oturumun düşmesi, pasif/olmayan firma, çıkışta dönüş çerezinin silinmesi.
+- **Güvenlik incelemesi (2026-12-01, kötüye kullanım gözüyle):** 10 dakikalık oturumun kalıcı erişime dönüşmesi kapatıldı —
+  - Kullanıcılar (`/api/users*`: yeni kullanıcı, şifre, kullanıcı adı = şifre sıfırlama e-postası, rol, oturum sonlandırma), hesap ayarları, abonelik, bildirim ve e-Fatura sağlayıcı bağlantısı destek oturumunda **her zaman** kapalı (düzenleme izni olsa da). e-Fatura bağlama akışı GET ile yazdığı için (`/api/einvoice/connect`, `/callback`) her metodda kapalı. Yol çözülerek ve küçük harfle eşleşir (`/api/%75sers` kaçamaz). Kritik uçlarda middleware'e ek olarak uç içinde de `supportForbidden`.
+  - Oturumlar `support_sessions` tablosunda (kim, hangi firma, hangi kullanıcı adına, salt okunur mu, sebep, başlangıç/bitiş). JWT'deki `sid` her istekte bu kayda bakılarak doğrulanır (kullanıcı sorgusunun içinde, ek gidiş-dönüş yok): "Süper Admin'e dön" ve çıkış oturumu **anında** geçersiz kılar (kopyalanmış anahtar da çalışmaz). Kayıtlar silinmez; destek oturumu açmış süper admin silinemez (pasif yapılır).
+  - Düzenleme izni için **sebep zorunlu** (en az 5 karakter, tablo CHECK'i de); sebep firmanın Aktivite Geçmişi'ndeki "Destek Ekibi Giriş Yaptı" kaydında görünür.
+  - Sahte dönüş çerezi (süper admin olmayan token) yetki vermez → giriş ekranı.
+  - Doğrulama: 20 kötüye kullanım senaryosu (sebepsiz/kısa sebep, yeni yönetici açma, başka kullanıcının şifresi, kullanıcı silme, kodlanmış yol, kullanıcı adı değiştirme, e-Fatura bağlama GET, abonelik iptali, dönüşten ve çıkıştan sonra kopyalanan anahtar, veritabanında süresi dolan oturum, sahte dönüş çerezi, firma kullanıcısının destek açması) + 26 işlev senaryosu, üretim derlemesinde. Performans: destek oturumu kontrolü kullanıcı sorgusuna katıldı; normal ve destek oturumu istek süresi aynı (önce +1 gidiş-dönüş).
+- **Öneri (yapılmadı):** kullanım koşullarına "destek amacıyla hesaba erişim" maddesi.
+
+**Süper admin iki adımlı doğrulama (2026-12-02, TOTP — Google/Microsoft Authenticator):** destek oturumu süper admin hesabını çok güçlü yaptığı için.
+- `src/lib/totp.ts` (bağımlılıksız, RFC 6238: HMAC-SHA1, 30 sn, 6 hane, ±1 adım; RFC test vektörleriyle testli). Anahtar `users.totp_secret_enc`'de AES-256-GCM şifreli — **`TOTP_ENCRYPTION_KEY`** (32 bayt base64; `openssl rand -base64 32`) ortam değişkeni gerekir; yoksa kurulum açılmaz. `totp_last_step` aynı kodun tekrar kullanılmasını engeller (eşzamanlı istek dahil). 10 tek kullanımlık yedek kod yalnızca SHA-256 olarak (`totp_backup_hashes`), kullanılan silinir.
+- **Giriş:** `totp_enabled_at` doluysa `/api/auth/login` oturum açmaz; 5 dk'lık `mfa_pending` çerezi (HttpOnly, SameSite=strict, yalnızca `/api/auth/mfa` yoluna) verir. `/api/auth/mfa` kodu ya da yedek kodu doğrular ve oturumu açar (ortak `completeLogin`, `src/lib/loginSession.ts`). Yanlış kodlar şifreyle aynı kilit sayacına sayılır (5 yanlış → 15 dk), hız sınırı girişle ortak. `verifyToken` `mfaPending` token'ını reddeder — `auth_token` çerezine konsa bile ne API ne sayfa korumasını geçer.
+- **Kurulum:** Süper Admin sayfasının üstünde Güvenlik kartı (`MfaCard`, `/api/super-admin/mfa`): QR (sunucuda `qrcode` ile SVG) + elle anahtar → ilk kodla aç → yedek kodlar bir kez gösterilir → tüm oturumlar düşer (yeniden girişte kod sorulur). Kapatma ve yedek kodları yenileme geçerli kod ister.
+- **Zorunluluk:** firmalara "Giriş Yap" (destek oturumu) yalnızca iki adımlı doğrulaması açık süper admin için. Firma/personel girişleri değişmedi.
+- **Kurtarma:** telefon ve yedek kodlar kaybolursa veritabanından `UPDATE users SET totp_enabled_at = NULL, totp_secret_enc = NULL, totp_last_step = NULL, totp_backup_hashes = NULL WHERE id = <süper admin id>`.
+- Doğrulama: 29 senaryo (kapalıyken giriş, kurulum, anahtarın şifreli saklanması, yanlış/doğru kodla açma, oturumların düşmesi, kod istenmesi, bekleyen anahtarın oturum ve sayfa yerine kullanılamaması, tekrar oynatma, yedek kod (büyük harfle de) tek kullanım, 5 yanlışta kilit, çerezsiz deneme, kodsuz kapatma, firma kullanıcısının erişememesi) + tüm regresyon setleri.
 ---
 
 ### 18. Kendi Kendine Kayıt (Self-Servis Register)
@@ -734,6 +755,10 @@ Tasarım ve kararlar: [docs/on-muhasebe-tasarim.md](docs/on-muhasebe-tasarim.md)
 DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
 JWT_SECRET=cok_gizli_bir_anahtar_buraya
 JWT_EXPIRES_IN=12h
+# Süper admin iki adımlı doğrulama anahtarlarını şifreler (32 bayt base64:
+# openssl rand -base64 32). Yoksa iki adımlı doğrulama kurulamaz, firmalara
+# destek girişi kapalı kalır.
+TOTP_ENCRYPTION_KEY=
 
 # Web Push (Bölüm 12/21) — `npx web-push generate-vapid-keys`; NEXT_PUBLIC olan
 # VAPID_PUBLIC_KEY ile aynı değer. Boşsa bildirim gönderilmez.

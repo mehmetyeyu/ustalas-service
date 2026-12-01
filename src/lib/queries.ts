@@ -56,6 +56,7 @@ export interface MeResponse {
   billing_cancel_at_period_end?: boolean; billing_period_ends_at?: string | null; billing_last_payment_error?: string | null;
   addons?: string[];
   is_primary_admin?: boolean; onboarding_tour_completed_at?: string | null;
+  support?: { by: string; read_only: boolean; exp_ms: number } | null;
   custom_order_no_enabled?: boolean; plate_required?: boolean;
   payment_types?: string[]; storage_overdue_months?: number; orders_default_date_filter?: string; order_line_display?: string[];
   ui_version?: UiVersion; ui_theme?: "system" | "light" | "dark"; ui_beta_version?: UiVersion | null;

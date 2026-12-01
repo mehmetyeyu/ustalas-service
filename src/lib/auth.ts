@@ -53,8 +53,25 @@ export interface JwtPayload {
   uiVersion?: UiVersion;
   uiTheme?: "system" | "light" | "dark";
   uiBetaVersion?: UiVersion | null;
+  // Süper Admin destek oturumu (bkz. src/lib/supportSession.ts): bir
+  // firmanın ana yöneticisi adına en fazla 10 dk. İmzalı JWT'den gelir;
+  // getAuthUserByToken açan süper adminin hâlâ aktif olduğunu her istekte
+  // doğrular. readOnly'de middleware yazma isteklerini reddeder.
+  support?: SupportClaim;
+  // İki adımlı doğrulama bekleyen giriş (bkz. src/lib/loginSession.ts) — bu
+  // token OTURUM DEĞİLDİR; getAuthUserByToken reddeder.
+  mfaPending?: boolean;
+  rememberMe?: boolean;
   iat?: number;
   iatMs?: number;
+}
+
+export interface SupportClaim {
+  sid: number; // support_sessions.id — bitirilince oturum anında geçersiz
+  byUserId: number;
+  byUsername: string;
+  readOnly: boolean;
+  expMs: number;
 }
 
 export async function signToken(payload: JwtPayload, expiresIn: string = JWT_EXPIRES_IN): Promise<string> {
@@ -68,10 +85,24 @@ export async function signToken(payload: JwtPayload, expiresIn: string = JWT_EXP
     .sign(JWT_SECRET);
 }
 
+// Oturum token'ı doğrular. İki adımlı kodu bekleyen giriş token'ı (mfaPending)
+// burada reddedilir — middleware'in sayfa korumaları da bunu kullanır.
 export async function verifyToken(token: string): Promise<JwtPayload | null> {
   try {
     const { payload } = await jwtVerify(token, JWT_SECRET);
-    return payload as unknown as JwtPayload;
+    const p = payload as unknown as JwtPayload;
+    return p.mfaPending ? null : p;
+  } catch {
+    return null;
+  }
+}
+
+// Yalnızca /api/auth/mfa: kod bekleyen giriş token'ı (5 dk).
+export async function verifyMfaPendingToken(token: string): Promise<JwtPayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, JWT_SECRET);
+    const p = payload as unknown as JwtPayload;
+    return p.mfaPending ? p : null;
   } catch {
     return null;
   }
@@ -99,11 +130,17 @@ export async function getAuthUserByToken(token: string): Promise<JwtPayload | nu
             u.tenant_id, t.name AS tenant_name, t.is_active AS tenant_is_active,
             t.billing_status, t.trial_ends_at, t.plan,
             t.billing_cancel_at_period_end, t.billing_period_ends_at, t.billing_last_payment_error,
-            ARRAY(SELECT a.addon FROM tenant_addons a WHERE a.tenant_id = u.tenant_id AND a.revoked_at IS NULL) AS addons
+            ARRAY(SELECT a.addon FROM tenant_addons a WHERE a.tenant_id = u.tenant_id AND a.revoked_at IS NULL) AS addons,
+            -- Destek oturumu (yalnızca $2 doluysa): kayıt açık, süresi dolmamış,
+            -- açan hâlâ aktif süper admin. Aynı sorguda — ayrı gidiş-dönüş yok.
+            ($2::int IS NOT NULL AND EXISTS (
+              SELECT 1 FROM support_sessions s JOIN users sa ON sa.id = s.by_user_id AND sa.role = 'super_admin' AND sa.is_active
+              WHERE s.id = $2 AND s.by_user_id = $3 AND s.as_user_id = u.id AND s.ended_at IS NULL AND s.expires_at > NOW()
+            )) AS support_ok
      FROM users u
      LEFT JOIN tenants t ON t.id = u.tenant_id
      WHERE u.id = $1`,
-    [payload.userId]
+    [payload.userId, payload.support?.sid ?? null, payload.support?.byUserId ?? null]
   );
   const user = result.rows[0];
   if (!user) return null;
@@ -135,9 +172,20 @@ export async function getAuthUserByToken(token: string): Promise<JwtPayload | nu
   Sentry.setTag("tenant_name", user.tenant_name ?? "yok");
   Sentry.setUser({ id: String(payload.userId), username: user.username });
 
+  // Destek oturumu: açan süper admin hâlâ aktif mi, süre dolmuş mu (JWT exp
+  // zaten 10 dk; expMs ek emniyet). Kayıtlarda kimin yaptığı görünsün diye
+  // kullanıcı adı "<süper admin> (destek)" olur.
+  let support: SupportClaim | undefined;
+  if (payload.support) {
+    if (payload.support.expMs < Date.now()) return null;
+    if (!user.support_ok) return null;
+    support = payload.support;
+  }
+
   return {
     userId: payload.userId,
-    username: user.username,
+    username: support ? `${support.byUsername} (destek)` : user.username,
+    support,
     role: user.role,
     permissions: user.permissions ?? [],
     tenantId: user.tenant_id ?? null,

@@ -6,6 +6,7 @@ import { einvoiceErrorResponse, einvoiceUser } from "@/lib/einvoice/guard";
 import { VAT_RATES } from "@/lib/einvoice/vat";
 import { parasutConfig, revokeRefreshToken } from "@/lib/einvoice/parasutAuth";
 import { decryptSecret } from "@/lib/secretBox";
+import { supportForbidden } from "@/lib/supportSession";
 
 // e-Fatura sağlayıcı bağlantısı ve ayarları (Ayarlar → e-Fatura, yalnızca
 // admin). Token'lar hiçbir zaman dönmez.
@@ -23,6 +24,9 @@ export async function GET() {
 export async function PATCH(request: NextRequest) {
   const g = await einvoiceUser("admin");
   if ("response" in g) return g.response;
+  // Destek oturumunda e-Fatura sağlayıcı bağlantısı değiştirilemez.
+  const supportDenied = supportForbidden(g.user);
+  if (supportDenied) return supportDenied;
   try {
     const body = await request.json().catch(() => ({}));
     const series = body.invoice_series == null ? null : String(body.invoice_series).trim().toUpperCase();
@@ -55,6 +59,9 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE() {
   const g = await einvoiceUser("admin");
   if ("response" in g) return g.response;
+  // Destek oturumunda e-Fatura sağlayıcı bağlantısı değiştirilemez.
+  const supportDenied = supportForbidden(g.user);
+  if (supportDenied) return supportDenied;
   try {
     const cur = await pool.query<{ provider: string; refresh_token_enc: string | null }>(
       "SELECT provider, refresh_token_enc FROM einvoice_connections WHERE tenant_id = $1",

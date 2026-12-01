@@ -31,6 +31,9 @@ interface AuthUser {
   // bunlarla shouldShowOnboardingTour()'u çağırır.
   isPrimaryAdmin: boolean;
   onboardingTourCompletedAt: string | null;
+  // Süper Admin destek oturumu (bkz. src/lib/supportSession.ts) — şerit,
+  // geri sayım; turu gizler, çıkış "Süper Admin'e dön" olur.
+  support: { by: string; readOnly: boolean; expMs: number } | null;
   // Genel Ayarlar'daki "Sipariş Numarasını Elle Gir" (bkz. database/schema.sql
   // custom_order_no notu) — Randevular'daki "Siparişe Dönüştür" gibi
   // /api/orders POST'un DIŞINDA sipariş oluşturan ekranların bunu bilmesi için.
@@ -94,6 +97,7 @@ function toAuthUser(data: MeResponse): AuthUser {
     billingLastPaymentError: data.billing_last_payment_error ?? null,
     addons: Array.isArray(data.addons) ? data.addons : [],
     isPrimaryAdmin: !!data.is_primary_admin, onboardingTourCompletedAt: data.onboarding_tour_completed_at ?? null,
+    support: data.support ? { by: data.support.by, readOnly: !!data.support.read_only, expMs: Number(data.support.exp_ms) } : null,
     customOrderNoEnabled: !!data.custom_order_no_enabled,
     plateRequired: data.plate_required !== false,
     paymentTypes: Array.isArray(data.payment_types) ? data.payment_types : [],

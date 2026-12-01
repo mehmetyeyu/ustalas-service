@@ -2341,3 +2341,32 @@ CREATE UNIQUE INDEX IF NOT EXISTS supplier_ledger_one_opening ON supplier_ledger
 -- bu indeks yoktu (order_services'te var) ve sorgu tüm firmaların ödemelerini tarıyordu.
 CREATE INDEX IF NOT EXISTS order_payments_payment_type_idx ON order_payments(payment_type);
 CREATE INDEX IF NOT EXISTS customer_ledger_entries_payment_type_idx ON customer_ledger_entries(tenant_id, payment_type) WHERE entry_type = 'MANUEL';
+
+-- Süper Admin destek oturumları (2026-12-01, bkz. src/lib/supportSession.ts).
+-- JWT tek başına geri alınamadığı için her oturum burada; getAuthUserByToken
+-- ended_at/expires_at'e bakar → "Süper Admin'e dön" oturumu anında bitirir.
+-- Düzenleme izinli oturumda sebep zorunlu (reason). Silinmez: kim, hangi
+-- firmaya, ne zaman, ne yetkiyle girdi kaydı.
+CREATE TABLE IF NOT EXISTS support_sessions (
+  id           SERIAL PRIMARY KEY,
+  tenant_id    INT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  by_user_id   INT NOT NULL REFERENCES users(id),
+  as_user_id   INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  read_only    BOOLEAN NOT NULL,
+  reason       TEXT,
+  started_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at   TIMESTAMPTZ NOT NULL,
+  ended_at     TIMESTAMPTZ,
+  CHECK (read_only OR length(trim(coalesce(reason, ''))) >= 5)
+);
+CREATE INDEX IF NOT EXISTS support_sessions_tenant_idx ON support_sessions(tenant_id, started_at DESC);
+
+-- İki adımlı doğrulama (TOTP, 2026-12-02; şimdilik yalnızca süper admin,
+-- bkz. src/lib/totp.ts). Anahtar TOTP_ENCRYPTION_KEY ile AES-GCM şifreli;
+-- totp_enabled_at NULL iken kurulum sürüyordur (anahtar üretildi, ilk kod
+-- henüz girilmedi). totp_last_step: aynı kodun ikinci kez kullanılmasını
+-- engeller. Yedek kodlar yalnızca SHA-256 olarak, kullanılan silinir.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret_enc TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled_at TIMESTAMPTZ;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_backup_hashes TEXT[];

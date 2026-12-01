@@ -5,9 +5,12 @@ import pool from "@/lib/db";
 import { revokeResetTokens } from "@/lib/passwordReset";
 import { getAuthUser } from "@/lib/auth";
 import { invalidBody, readJson } from "@/lib/apiBody";
+import { supportForbidden } from "@/lib/supportSession";
 
 export async function PATCH(request: NextRequest) {
   const authUser = await getAuthUser();
+  const supportDenied = supportForbidden(authUser);
+  if (supportDenied) return supportDenied;
   if (!authUser) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
 
   try {

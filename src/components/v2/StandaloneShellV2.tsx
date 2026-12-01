@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/app/admin/AuthContext";
+import { SupportSessionBanner, endSupportSession } from "@/components/SupportSessionBanner";
 import { ROLE_LABELS, cachedAdminNav, visibleAdminNav } from "@/lib/adminNav";
 import { readShellCache, writeShellCache } from "@/lib/shellCache";
 import { V2Header, V2Sidebar } from "./AdminShellV2";
@@ -41,6 +42,8 @@ export default function StandaloneShellV2({ activeHref, children }: { activeHref
   useEffect(() => { if (shellCacheKey) writeShellCache(JSON.parse(shellCacheKey)); }, [shellCacheKey]);
 
   async function handleLogout() {
+    // Destek oturumunda çıkış = Süper Admin'e dön (bkz. admin/layout.tsx).
+    if (user?.support) return endSupportSession();
     await fetch("/api/auth/logout", { method: "POST" });
     forgetUiPref();
     router.push("/admin/login");
@@ -71,6 +74,9 @@ export default function StandaloneShellV2({ activeHref, children }: { activeHref
           drawer={drawer}
         />
       ) : <V2HeaderPlaceholder />}
+      {!loading && user?.support && (
+        <SupportSessionBanner businessName={user.businessName} readOnly={user.support.readOnly} by={user.support.by} expMs={user.support.expMs} />
+      )}
       <div className={v2 ? "min-w-0 p-4 sm:p-8" : "v2:min-w-0 v2:p-4 v2:sm:p-8"}>{children}</div>
     </div>
   );

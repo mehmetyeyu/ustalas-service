@@ -2,9 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { BCRYPT_COST } from "@/lib/password";
 import pool from "@/lib/db";
-import { UI_PREF_COOKIE, uiPrefCookieOptions, uiPrefCookieValue } from "@/lib/uiThemeBoot";
-import { resolveBetaVersion, resolveUiVersion } from "@/lib/uiVersion";
-import { signToken, REMEMBER_ME_EXPIRES_IN, REMEMBER_ME_MAX_AGE_SECONDS } from "@/lib/auth";
+import { signToken } from "@/lib/auth";
+import { MFA_PENDING_COOKIE, MFA_PENDING_MINUTES, completeLogin } from "@/lib/loginSession";
 import { invalidBody, readJson } from "@/lib/apiBody";
 
 const MAX_ATTEMPTS = 5;
@@ -87,48 +86,30 @@ export async function POST(request: NextRequest) {
     }
 
     // Hash standart cost'ta değilse (bkz. src/lib/password.ts) doğru şifre
-    // elimizdeyken yeniden yazılır — aynı UPDATE içinde, ayrı sorgu yok.
-    // tokens_invalid_before'a dokunulmaz: şifre aynı, diğer oturumlar düşmez.
+    // elimizdeyken yeniden yazılır. tokens_invalid_before'a dokunulmaz.
     const newHash = bcrypt.getRounds(user.password_hash) !== BCRYPT_COST
       ? await bcrypt.hash(password, BCRYPT_COST)
       : null;
-    await pool.query(
-      `UPDATE users SET failed_attempts = 0, locked_until = NULL, last_login_at = NOW(),
-         password_hash = COALESCE($2, password_hash)
-       WHERE id = $1`,
-      [user.id, newHash]
-    );
 
-    // "Beni Hatırla" — bkz. src/lib/auth.ts REMEMBER_ME_* notu, işaretlenmezse
-    // davranış hiç değişmez (JWT_EXPIRES_IN + 12 saatlik cookie).
-    const token = await signToken(
-      { userId: user.id, username: user.username, role: user.role },
-      rememberMe === true ? REMEMBER_ME_EXPIRES_IN : undefined
-    );
+    // İki adımlı doğrulama açıksa (şimdilik yalnızca süper admin, bkz.
+    // src/lib/totp.ts) oturum açılmaz: 5 dakikalık "kod bekleniyor" çerezi
+    // verilir, oturumu /api/auth/mfa açar. Kilit sayacı burada sıfırlanmaz —
+    // şifreyi bilen biri kod denemelerinde de aynı sayaca takılsın.
+    if (user.totp_enabled_at) {
+      if (newHash) await pool.query("UPDATE users SET password_hash = $2 WHERE id = $1", [user.id, newHash]);
+      const pending = await signToken(
+        { userId: user.id, username: user.username, role: user.role, mfaPending: true, rememberMe: rememberMe === true },
+        `${MFA_PENDING_MINUTES}m`
+      );
+      const response = NextResponse.json({ mfa_required: true });
+      response.cookies.set(MFA_PENDING_COOKIE, pending, {
+        httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict",
+        maxAge: MFA_PENDING_MINUTES * 60, path: "/api/auth/mfa",
+      });
+      return response;
+    }
 
-    const response = NextResponse.json({
-      success: true,
-      role: user.role,
-      permissions: user.permissions ?? [],
-    });
-    response.cookies.set("auth_token", token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      // JWT_EXPIRES_IN (lib/auth.ts) ile aynı süre olmalı, cookie ömrü token'ı
-      // aşarsa geçersiz token tarayıcıda gereksiz yere tutulur.
-      maxAge: rememberMe === true ? REMEMBER_ME_MAX_AGE_SECONDS : 60 * 60 * 12,
-      path: "/",
-    });
-    // Görünüm tercihinin çerez kopyası — girişten sonraki ilk sayfa doğru
-    // görünümle çizilsin (bkz. src/lib/uiThemeBoot.ts). Oturumla aynı ömür.
-    response.cookies.set(
-      UI_PREF_COOKIE,
-      uiPrefCookieValue(resolveUiVersion(user.ui_version, resolveBetaVersion(user.ui_beta_version)), user.ui_theme),
-      uiPrefCookieOptions(rememberMe === true ? REMEMBER_ME_MAX_AGE_SECONDS : 60 * 60 * 12),
-    );
-
-    return response;
+    return await completeLogin(user, rememberMe === true, { newHash });
   } catch (error) {
     console.error("Login error:", error);
     return NextResponse.json(

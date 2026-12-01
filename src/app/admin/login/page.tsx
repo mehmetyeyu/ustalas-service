@@ -18,6 +18,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
+  // İki adımlı doğrulama (bkz. src/lib/totp.ts): şifre doğruysa kod istenir.
+  const [mfaStep, setMfaStep] = useState(false);
+  const [mfaCode, setMfaCode] = useState("");
 
   // Hoş geldin / şifre sıfırlama mailindeki link Firma Kodunu taşır (?code=).
   useEffect(() => {
@@ -38,6 +41,7 @@ export default function LoginPage() {
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Giriş başarısız.");
+      if (data.mfa_required) { setMfaStep(true); return; }
 
       window.location.href = getDefaultAdminPath(data) ?? "/";
     } catch (err: unknown) {
@@ -45,6 +49,52 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleMfa(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const res = await fetch("/api/auth/mfa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: mfaCode }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.restart) { setMfaStep(false); setMfaCode(""); setPassword(""); }
+        throw new Error(data.error || "Doğrulama başarısız.");
+      }
+      window.location.href = getDefaultAdminPath(data) ?? "/";
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Hata oluştu.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (mfaStep) {
+    return (
+      <>
+        <h1>Doğrulama kodu</h1>
+        <p className="sub">Telefonunuzdaki Authenticator uygulamasında görünen 6 haneli kodu girin.</p>
+        <form onSubmit={handleMfa} className="signup-form">
+          <label className="field">
+            <span>Kod</span>
+            <input
+              type="text" inputMode="numeric" autoComplete="one-time-code" autoFocus
+              value={mfaCode} onChange={(e) => setMfaCode(e.target.value.slice(0, 12))}
+              placeholder="123456" required
+            />
+          </label>
+          <button type="submit" disabled={loading} className="btn btn-primary">
+            {loading ? "Doğrulanıyor…" : "Doğrula"}
+          </button>
+          <p className="auth-link" style={{ cursor: "default" }}>Telefonunuz yanınızda değilse yedek kodlarınızdan birini (ör. abcd-efgh) yazabilirsiniz.</p>
+          <button type="button" className="auth-link" onClick={() => { setMfaStep(false); setMfaCode(""); }}>Geri dön</button>
+        </form>
+      </>
+    );
   }
 
   return (

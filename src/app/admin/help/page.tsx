@@ -481,6 +481,7 @@ export default function HelpPage() {
             <List>
               <li>Sipariş oluşturma/düzenleme/silme ve ödeme alma, teklif oluşturma/düzenleme/durum değişikliği/silme/siparişe dönüştürme, cari hareketler ve kullanıcı değişiklikleri kaydedilir.</li>
               <li>Her kayıtta işlemi yapan kullanıcı, tarih-saat ve kısa bir açıklama (ör. plaka ve tutar) görünür. Kayıtlar değiştirilemez.</li>
+              <li>Elevire destek ekibi bir sorunu incelemek için hesabınıza girdiğinde &quot;Destek Ekibi Giriş Yaptı&quot; ve &quot;Destek Oturumu Bitti&quot; kayıtları düşer. Destek oturumu en fazla 10 dakika sürer ve varsayılan olarak yalnızca görüntüler; destek ekibinin yaptığı her değişiklik &quot;(destek)&quot; adıyla kayda geçer. Şifreniz ve abonelik ayarlarınız bu oturumda değiştirilemez.</li>
             </List>
           </Section>
 

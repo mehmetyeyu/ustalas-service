@@ -57,6 +57,8 @@ const ACTION_LABELS: Record<string, string> = {
   "supplier.entry_delete": "Tedarikçi Cari Kaydı Silindi",
   "purchase_bill.create": "Alış Faturası Girildi",
   "purchase_bill.delete": "Alış Faturası Silindi",
+  "support.start": "Destek Ekibi Giriş Yaptı",
+  "support.end": "Destek Oturumu Bitti",
 };
 
 const LIMIT = 30;

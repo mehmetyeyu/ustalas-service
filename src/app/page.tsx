@@ -1,5 +1,6 @@
 "use client";
 
+import { endSupportSession } from "@/components/SupportSessionBanner";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -242,7 +243,7 @@ function OrderPageInner() {
   useApplyUi(me ? resolveUiVersion(me.ui_version, me.ui_beta_version ?? null) : null, me?.ui_theme ?? "system");
   // Yeni görünümde form panelin sol menüsü/üst çubuğuyla açılır (bkz.
   // OrderPage → StandaloneShellV2); kendi marka/geri dön/çıkış satırı gizlenir.
-  const { isV2: v2 } = useAuth();
+  const { isV2: v2, user: authUser } = useAuth();
   useEffect(() => {
     if (!me) return;
     setPanelPath(getDefaultAdminPath({ role: me.role, permissions: me.permissions ?? [] }));
@@ -619,6 +620,8 @@ function OrderPageInner() {
   const canStore = can("storage.view") && can("storage.create");
 
   async function handleLogout() {
+    // Destek oturumunda çıkış = Süper Admin'e dön.
+    if (authUser?.support) return endSupportSession();
     await fetch("/api/auth/logout", { method: "POST" });
     forgetUiPref();
     window.location.href = "/admin/login";

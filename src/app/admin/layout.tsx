@@ -8,6 +8,7 @@ import type { NavItem } from "@/lib/adminNav";
 import { trialDaysLeft } from "@/lib/billing";
 import { isUnnamedBusiness } from "@/lib/businessName";
 import { shouldShowOnboardingTour } from "@/lib/onboardingTour";
+import { SupportSessionBanner, endSupportSession } from "@/components/SupportSessionBanner";
 import OnboardingTour from "@/components/OnboardingTour";
 import { forgetUiPref, useApplyUi } from "@/lib/uiTheme";
 import { V2HeaderPlaceholder, V2SidebarPlaceholder } from "@/components/v2/ChromePlaceholder";
@@ -243,6 +244,8 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
   // yüklemede kontrol edilir, aşağıdaki deps listesine pathname YOK).
   useEffect(() => {
     if (loading || !user) return;
+    // Destek oturumunda tur gösterilmez (firmanın turunu tüketmesin).
+    if (user.support) return;
     if (!shouldShowOnboardingTour({
       role: user.role,
       isPrimaryAdmin: user.isPrimaryAdmin,
@@ -296,6 +299,8 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (shellCacheKey) writeShellCache(JSON.parse(shellCacheKey)); }, [shellCacheKey]);
 
   async function handleLogout() {
+    // Destek oturumunda çıkış = Süper Admin'e dön.
+    if (user?.support) return endSupportSession();
     await fetch("/api/auth/logout", { method: "POST" });
     forgetUiPref();
     router.push("/admin/login");
@@ -376,6 +381,9 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
           üzerinden yapılır (bkz. src/lib/uiVersion.ts). */}
       {/* /kayit İşletme Adı sormaz — firma "Adsız İşletme" adıyla açılır,
           ad Genel Ayarlar'dan girilene kadar burada istenir. */}
+      {!loading && user?.support && (
+        <SupportSessionBanner businessName={user.businessName} readOnly={user.support.readOnly} by={user.support.by} expMs={user.support.expMs} />
+      )}
       {!loading && user?.role === "admin" && isUnnamedBusiness(user.businessName) && !pathname.startsWith("/admin/settings") && (
         <div className={v2
           ? "border-b border-v2-line bg-v2-warning-bg px-4 py-2 text-center text-sm text-v2-warning-fg"
