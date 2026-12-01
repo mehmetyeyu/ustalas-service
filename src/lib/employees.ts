@@ -9,17 +9,11 @@ import { isValidEmail } from "@/lib/email/validate";
 export type EmployeeEntryKind = "MAAS" | "PRIM" | "ODEME";
 export const ENTRY_KIND_LABELS: Record<EmployeeEntryKind, string> = { MAAS: "Maaş", PRIM: "Prim", ODEME: "Ödeme" };
 
-import { asObject } from "./apiInput";
-export { asObject, parseDbId } from "./apiInput";
+import { asObject, parseAmount } from "./apiInput";
+import { summarizeFifo, type FifoOpenItem, type FifoSummary } from "./ledgerFifo";
+export { asObject, parseAmount, parseDbId } from "./apiInput";
 
 
-// Kuruşa yuvarlanmış tutar; 0 < tutar < 1e10 değilse null. Kontrol yuvarlamadan
-// SONRA — 0,001 kontrolden geçip 0'a yuvarlanınca DB CHECK'i 500 veriyordu.
-export function parseAmount(raw: unknown): number | null {
-  if (raw == null || String(raw).trim() === "") return null;
-  const n = Math.round(Number(raw) * 100) / 100;
-  return Number.isFinite(n) && n > 0 && n < 1e10 ? n : null;
-}
 
 export class EmployeeInputError extends Error {
   constructor(readonly messages: string[]) {
@@ -145,67 +139,16 @@ export interface LedgerRow {
   description: string | null;
 }
 
-export interface OpenItem extends LedgerRow {
-  remaining: number;
-  overdue: boolean;
-}
+export type OpenItem = FifoOpenItem<LedgerRow & { direction: 1 | -1 }>;
+export type LedgerSummary = FifoSummary<LedgerRow & { direction: 1 | -1 }>;
 
-export interface LedgerSummary {
-  balance: number; // + ödenecek (biz borçluyuz), - avans
-  overdue: number; // vadesi geçmiş kalan
-  payable: number; // vadesi gelmemiş / bugün kalan
-  advance: number; // fazla ödenen (avans)
-  openItems: OpenItem[];
-}
-
-const EPS = 0.005;
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
-// rows kronolojik (entry_date, id). Ödemeler en eski maaş/primden başlayarak
-// düşülür — müşteri cari defterindeki FIFO kuralıyla aynı (bkz.
-// statementOpenItems): ödeme borçtan önce gelirse avans olarak bekler ve
-// sonraki maaş/prime düşer. Vadesi bugünden önce olan kalan "gecikmiş".
+// Ödemeler en eski maaş/primden başlayarak düşülür — ortak FIFO kuralı
+// (src/lib/ledgerFifo.ts). rows kronolojik (entry_date, id).
 export function summarizeLedger(rows: LedgerRow[], today: string): LedgerSummary {
-  const queue: OpenItem[] = [];
-  let pool = 0;
-  let balance = 0;
-  for (const row of rows) {
-    if (row.kind !== "ODEME") {
-      balance += row.amount;
-      const applied = Math.min(pool, row.amount);
-      pool -= applied;
-      const remaining = row.amount - applied;
-      if (remaining > EPS) queue.push({ ...row, remaining, overdue: false });
-      continue;
-    }
-    balance -= row.amount;
-    let credit = row.amount;
-    while (credit > EPS && queue.length > 0) {
-      const applied = Math.min(queue[0].remaining, credit);
-      queue[0].remaining -= applied;
-      credit -= applied;
-      if (queue[0].remaining <= EPS) queue.shift();
-    }
-    if (credit > EPS) pool += credit;
-  }
-  let overdue = 0;
-  let payable = 0;
-  const openItems = queue.map((q) => {
-    const remaining = round2(q.remaining);
-    const isOverdue = !!q.due_date && q.due_date < today;
-    if (isOverdue) overdue += remaining; else payable += remaining;
-    return { ...q, remaining, overdue: isOverdue };
-  });
-  return { balance: round2(balance), overdue: round2(overdue), payable: round2(payable), advance: round2(pool), openItems };
+  return summarizeFifo(rows.map((r) => ({ ...r, direction: r.kind === "ODEME" ? -1 as const : 1 as const })), today);
 }
 
-// Liste satırı ve arşiv uyarısındaki durum.
-export type BalanceStatus = "overdue" | "payable" | "advance" | "none";
-export function balanceStatus(s: Pick<LedgerSummary, "balance" | "overdue">): BalanceStatus {
-  if (s.balance > EPS) return s.overdue > EPS ? "overdue" : "payable";
-  if (s.balance < -EPS) return "advance";
-  return "none";
-}
+export { balanceStatus, type BalanceStatus } from "./ledgerFifo";
 
 // --- Aylık sabit maaş --------------------------------------------------------
 

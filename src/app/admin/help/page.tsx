@@ -54,7 +54,7 @@ const TOC: { group: string; items: { href: string; label: string; addon?: "einvo
     items: [
       { href: "#musteriler", label: "Müşteriler & Cari" },
       { href: "#kurumsal", label: "Kurumsal Müşteri & Filo" },
-      { href: "#tedarikciler", label: "Tedarikçiler" },
+      { href: "#tedarikciler", label: "Tedarikçiler & Alış Faturaları" },
       { href: "#randevular", label: "Online Randevu" },
       { href: "#takvim", label: "Takvim" },
     ],
@@ -355,7 +355,19 @@ export default function HelpPage() {
             </List>
           </Section>
 
-          <Section id="tedarikciler" title="Tedarikçiler" role="staff" lede="Tedarikçi dizini — Sipariş ve Ürün Kataloğu ekranlarındaki Tedarikçi alanlarını besler. Yeni bir isim ilk kullanıldığında otomatik eklenir, ayrıca elle de yönetilebilir." />
+          <Section id="tedarikciler" title="Tedarikçiler & Alış Faturaları" path="Tedarikçiler · Alış Faturaları" role="staff" lede="Distribütörlere borcunuzu takip edin: alış faturası girince lastikler stoğa işlenir, borç tedarikçinin carisine yazılır; ödedikçe en eski faturadan düşer. Tedarikçi dizini ayrıca Sipariş ve Ürün ekranlarındaki Tedarikçi alanlarını besler.">
+            <List>
+              <li><b>Tedarikçi kartı</b> — VKN/TCKN, vergi dairesi, IBAN, yetkili ve <b>vade (gün)</b>. Vade girilirse yeni faturanın vadesi fatura tarihine bu kadar gün eklenerek önerilir.</li>
+              <li><b>Açılış bakiyesi</b> — Elevire&apos;yi kullanmaya başladığınız gün tedarikçiye borcunuz (ya da verdiğiniz avans). Cari bu tarihten başlar.</li>
+              <li><b>Alış faturası (kalemli)</b> — ürün seçilen satır o ürünün stoğuna eklenir; alış fiyatı KDV dahil birim maliyet olarak yazılır (sipariş tutarları KDV dahil olduğundan kâr doğru çıkar). Ürünsüz satır (nakliye, sarf malzeme) seçtiğiniz kategoriyle <b>Masraflar</b>&apos;a düşer.</li>
+              <li><b>Alış faturası (hızlı)</b> — kalem girmeden toplam + KDV; tamamı masraf olur (yakıt, kira faturası gibi).</li>
+              <li>Satılan lastiğin maliyeti raporda zaten siparişten gider sayıldığı için faturanın stok satırları ayrıca masraf yazılmaz; çift sayım olmaz.</li>
+              <li><b>Ödeme Yap</b> — tedarikçi kartından; ödeme en eski açık faturadan başlayarak düşer, fazlası avans kalır. Nakit ödeme seçilen kasadan çıkar ve Kasa&apos;da &quot;Tedarikçi Ödemesi&quot; olarak görünür. Faturayı girerken &quot;Şimdi ödendi&quot; seçilirse ödeme o faturayı kapatır.</li>
+              <li><b>Mail Order</b> — siparişte ya da müşteri carisinde &quot;&lt;Tedarikçi&gt; Mail Order&quot; ile alınan tahsilat, para o tedarikçiye gittiği için onun carisine kendiliğinden ödeme olarak düşer (cari başlangıcından itibaren). Tedarikçinin adını değiştirirseniz eski adla alınmış Mail Order&apos;lar eşleşmez.</li>
+              <li>Fatura düzenlenemez; hatalıysa silip yeniden girin. Silmek stoğu, masrafı ve borcu geri alır; o faturayla gelen ürün satılmışsa (stok yetmiyorsa) silinemez.</li>
+              <li>Personel için izinler: Tedarikçiler (görüntüle/ekle/düzenle/sil, <b>Cari Bakiye Yönetimi</b> = ödeme ve açılış bakiyesi) ve Alış Faturaları (görüntüle/ekle/sil). Şimdilik yalnızca TL faturalar girilir.</li>
+            </List>
+          </Section>
 
           <Section id="randevular" title="Online Randevu" role="staff" lede="Müşterilerinizin kendi kendine randevu alabileceği herkese açık bir form + bunu onaylayıp siparişe çevirdiğiniz yönetim ekranı.">
             <List>

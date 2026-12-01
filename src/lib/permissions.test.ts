@@ -104,4 +104,11 @@ describe("getDefaultAdminPath", () => {
   it("staff, sadece sipariş oluşturma izniyle (sayfa izni yok) null döner", () => {
     expect(getDefaultAdminPath({ role: "staff", permissions: [] })).toBe(null);
   });
+  it("Alış faturaları: sayfa purchases.view, cari ödemesi suppliers.manage_balance", () => {
+    expect(isValidPermissionKey("purchases.create")).toBe(true);
+    expect(isValidPermissionKey("suppliers.manage_balance")).toBe(true);
+    expect(canAccessPath({ role: "staff", permissions: ["purchases.view"] }, "/admin/alis-faturalari/5")).toBe(true);
+    expect(canAccessPath({ role: "staff", permissions: ["suppliers.view"] }, "/admin/alis-faturalari")).toBe(false);
+    expect(getDefaultAdminPath({ role: "staff", permissions: ["purchases.view"] })).toBe("/admin/alis-faturalari");
+  });
 });

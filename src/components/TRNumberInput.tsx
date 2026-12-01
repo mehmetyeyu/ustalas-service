@@ -14,6 +14,8 @@ interface TRNumberInputProps {
   placeholder?: string;
   className?: string;
   id?: string;
+  // Görünür <label> olmayan yerlerde (tablo hücresi) erişilebilir ad.
+  "aria-label"?: string;
 }
 
 // Binlik ayraç noktaları hariç her şey "anlamlı": rakamlar + ondalık virgülü.
@@ -38,7 +40,7 @@ function cursorAfterMeaningfulChars(formatted: string, n: number): number {
   return formatted.length;
 }
 
-export function TRNumberInput({ value, onChange, placeholder, className, id }: TRNumberInputProps) {
+export function TRNumberInput({ value, onChange, placeholder, className, id, "aria-label": ariaLabel }: TRNumberInputProps) {
   const ref = useRef<HTMLInputElement>(null);
   const displayValue = formatLiveTR(value);
 
@@ -46,6 +48,7 @@ export function TRNumberInput({ value, onChange, placeholder, className, id }: T
     <input
       ref={ref}
       id={id}
+      aria-label={ariaLabel}
       type="text"
       inputMode="decimal"
       value={displayValue}

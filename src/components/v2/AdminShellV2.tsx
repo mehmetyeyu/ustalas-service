@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { UiTheme } from "@/lib/uiTheme";
-import { NAV_ITEMS, SETTINGS_ITEMS } from "@/lib/adminNav";
+import { NAV_ITEMS, SETTINGS_ITEMS, groupNav } from "@/lib/adminNav";
 import { useDialog } from "@/lib/useDialog";
 
 // Yeni panel görünümünün (v2) çerçevesi: lacivert yan menü (V2Sidebar) ve
@@ -17,7 +17,7 @@ import { useDialog } from "@/lib/useDialog";
 // admin/layout.tsx bu dosyayı next/dynamic ile yükler — eski görünümdeki
 // kullanıcı bu kodu hiç indirmez.
 
-export type ShellNavItem = { href: string; label: string; isNew?: boolean };
+export type ShellNavItem = { href: string; label: string; isNew?: boolean; group?: string };
 
 const ICONS: Record<string, string> = {
   "/admin/orders": "M9 4h6M9 4a1 1 0 0 0-1 1v1h8V5a1 1 0 0 0-1-1M8 6H6a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2M9 12h6M9 16h4",
@@ -32,6 +32,9 @@ const ICONS: Record<string, string> = {
   "/admin/shared-stock": "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
   "/admin/appointments": "M8 3v3M16 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z",
   "/admin/takvim": "M8 3v3M16 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM8 13h3v3H8z",
+  "/admin/quotes": "M9 4h6v3H9zM8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2M9 14l2 2 4-4",
+  "/admin/alis-faturalari": "M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM14 3v5h5M12 11v6M9 14l3 3 3-3",
+  "/admin/calisanlar": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1",
   "/admin/invoices": "M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM14 3v5h5M9 13h6M9 17h6",
 };
 const SETTINGS_ICON = "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1";
@@ -103,30 +106,34 @@ export function V2Sidebar({
         )}
       </Link>
 
-      <nav aria-label="Ana menü" className="flex flex-col gap-0.5">
-        <span className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-sidebar-muted">Operasyon</span>
-        {navItems.map((item) => {
-          const active = !settingsActive && matches(pathname, item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              data-tour-target={item.href}
-              aria-current={active ? "page" : undefined}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                active
-                  ? "bg-v2-sidebar-active text-white shadow-[inset_2px_0_0_rgb(var(--v2-accent))]"
-                  : "text-v2-sidebar-fg hover:bg-white/5 hover:text-white"
-              }`}
-            >
-              <Icon d={ICONS[item.href] ?? ICONS["/admin/orders"]} />
-              <span className="flex-1">{item.label}</span>
-              {item.isNew && (
-                <span className="rounded-full bg-v2-accent/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-v2-accent">Yeni</span>
-              )}
-            </Link>
-          );
-        })}
+      <nav aria-label="Ana menü" className="flex flex-col gap-4">
+        {groupNav(navItems).map((group) => (
+          <div key={group.label} className="flex flex-col gap-0.5">
+            <span className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-v2-sidebar-muted">{group.label}</span>
+            {group.items.map((item) => {
+              const active = !settingsActive && matches(pathname, item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  data-tour-target={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                    active
+                      ? "bg-v2-sidebar-active text-white shadow-[inset_2px_0_0_rgb(var(--v2-accent))]"
+                      : "text-v2-sidebar-fg hover:bg-white/5 hover:text-white"
+                  }`}
+                >
+                  <Icon d={ICONS[item.href] ?? ICONS["/admin/orders"]} />
+                  <span className="flex-1">{item.label}</span>
+                  {item.isNew && (
+                    <span className="rounded-full bg-v2-accent/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-v2-accent">Yeni</span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       <div className="mt-auto flex flex-col gap-0.5 border-t border-v2-sidebar-line pt-4">

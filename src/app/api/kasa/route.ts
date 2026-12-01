@@ -156,6 +156,22 @@ export async function GET(request: NextRequest) {
 
         UNION ALL
 
+        -- Tedarikçiye ödeme (ön muhasebe, bkz. src/app/api/suppliers/[id]/entries)
+        -- — kasadan çıkış. Fatura kasaya dokunmaz, yalnızca ödeme. Mail Order
+        -- tahsilatı (para distribütöre gider) kasaya hiç girmez.
+        SELECT
+          'TEDARIKCI', 7, sle.id,
+          sle.supplier_id, -1, sle.amount::float,
+          sle.entry_date, sle.created_at,
+          s.name,
+          COALESCE(sle.description, 'Tedarikçi ödemesi'),
+          sle.kasa_id, NULL
+        FROM supplier_ledger_entries sle
+        JOIN suppliers s ON s.id = sle.supplier_id AND s.tenant_id = sle.tenant_id
+        WHERE sle.kind = 'ODEME' AND (sle.payment_type = 'Nakit' OR sle.kasa_id IS NOT NULL) AND sle.tenant_id = $1
+
+        UNION ALL
+
         SELECT
           'MANUEL', 5, m.id,
           m.id, m.direction, m.amount::float,

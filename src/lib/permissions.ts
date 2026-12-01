@@ -19,7 +19,11 @@ export const RESOURCE_ACTIONS = {
   storage: ["view", "create", "edit", "delete"],
   products: ["view", "create", "edit", "delete"],
   customers: ["view", "create", "edit", "delete", "manage_balance"],
-  suppliers: ["view", "create", "edit", "delete"],
+  // manage_balance: tedarikçi carisi — ödeme yapma, açılış bakiyesi (ön
+  // muhasebe, bkz. docs/on-muhasebe-tasarim.md). Bakiyeleri görmek view ister.
+  suppliers: ["view", "create", "edit", "delete", "manage_balance"],
+  // Alış faturası: girmek stoğa ve cariye yazar; silmek ikisini de geri alır.
+  purchases: ["view", "create", "delete"],
   expenses: ["view", "create", "edit", "delete"],
   kasa: ["view", "manage"],
   shared_stock: ["view"],
@@ -79,6 +83,7 @@ export const PAGE_RESOURCE: { prefix: string; resource: Resource | null | "__adm
   { prefix: "/admin/products", resource: "products" },
   { prefix: "/admin/customers", resource: "customers" },
   { prefix: "/admin/suppliers", resource: "suppliers" },
+  { prefix: "/admin/alis-faturalari", resource: "purchases" },
   { prefix: "/admin/expenses", resource: "expenses" },
   { prefix: "/admin/calisanlar", resource: "__admin_only__" },
   { prefix: "/admin/kasa", resource: "kasa" },
@@ -112,7 +117,7 @@ export function canAccessPath(user: PermissionUser, pathname: string): boolean {
 // sayfayı döner; hiçbir sayfa izni yoksa null (o zaman header'da panel linki
 // gösterilmez, sadece çıkış).
 const LANDING_ORDER: Resource[] = [
-  "orders", "appointments", "calendar", "storage", "products", "reports", "kasa", "expenses", "services", "customers", "suppliers", "shared_stock", "quotes", "invoices",
+  "orders", "appointments", "calendar", "storage", "products", "reports", "kasa", "expenses", "services", "customers", "suppliers", "purchases", "shared_stock", "quotes", "invoices",
 ];
 
 export function getDefaultAdminPath(user: PermissionUser): string | null {

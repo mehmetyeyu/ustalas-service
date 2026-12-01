@@ -2209,3 +2209,135 @@ DO $$ BEGIN
   ALTER TABLE app_settings ADD CONSTRAINT app_settings_salary_expense_basis_check
     CHECK (salary_expense_basis IN ('accrual', 'payment'));
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- ============================================================================
+-- Ön muhasebe Faz 1 (2026-12-01, bkz. docs/on-muhasebe-tasarim.md): tedarikçi
+-- kartı + carisi, alış faturası, tedarikçiye ödeme. Lastik akışına dokunmaz:
+-- sipariş satırındaki serbest metin tedarikçi adı (order_services.supplier)
+-- ve elle stok girişi olduğu gibi kalır.
+-- ============================================================================
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS tax_no VARCHAR(11);
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS tax_office VARCHAR(100);
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS phone VARCHAR(20);
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS email VARCHAR(254);
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS address TEXT;
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS iban VARCHAR(34);
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS contact_name VARCHAR(100);
+-- Yeni faturanın vadesi için önerilen gün sayısı (fatura tarihi + N gün).
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS payment_term_days SMALLINT CHECK (payment_term_days IS NULL OR payment_term_days BETWEEN 0 AND 365);
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS note TEXT;
+ALTER TABLE suppliers ADD COLUMN IF NOT EXISTS ext_contact_id VARCHAR(30);
+CREATE UNIQUE INDEX IF NOT EXISTS suppliers_id_tenant_unique ON suppliers(id, tenant_id);
+
+-- Alış faturası. Tutarlar TL (Faz 1, kullanıcı kararı); currency ileride döviz
+-- için. Ödeme durumu SAKLANMAZ: tedarikçi carisinden FIFO ile hesaplanır
+-- (src/lib/ledgerFifo.ts), müşteri carisiyle aynı.
+CREATE TABLE IF NOT EXISTS purchase_bills (
+  id            SERIAL PRIMARY KEY,
+  tenant_id     INT NOT NULL REFERENCES tenants(id),
+  supplier_id   INT NOT NULL,
+  -- 'kalemli': satırlar (stok/masraf); 'hizli': yalnızca toplam + KDV.
+  mode          VARCHAR(8) NOT NULL CHECK (mode IN ('kalemli', 'hizli')),
+  invoice_no    VARCHAR(40),
+  issue_date    DATE NOT NULL,
+  due_date      DATE NOT NULL,
+  description   TEXT,
+  net_total     DECIMAL(12,2) NOT NULL CHECK (net_total >= 0),
+  vat_total     DECIMAL(12,2) NOT NULL CHECK (vat_total >= 0),
+  gross_total   DECIMAL(12,2) NOT NULL CHECK (gross_total > 0),
+  currency      CHAR(3) NOT NULL DEFAULT 'TRY' CHECK (currency = 'TRY'),
+  -- Hızlı faturada giderin yazıldığı masraf kategorisi (kalemlide satırda).
+  expense_category VARCHAR(100),
+  ext_purchase_bill_id VARCHAR(30),
+  created_by    INT REFERENCES users(id) ON DELETE SET NULL,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (due_date >= issue_date),
+  CHECK (gross_total = net_total + vat_total)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS purchase_bills_id_tenant_unique ON purchase_bills(id, tenant_id);
+DO $$ BEGIN
+  ALTER TABLE purchase_bills ADD CONSTRAINT purchase_bills_supplier_tenant_fk
+    FOREIGN KEY (supplier_id, tenant_id) REFERENCES suppliers(id, tenant_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+CREATE INDEX IF NOT EXISTS purchase_bills_tenant_date_idx ON purchase_bills(tenant_id, issue_date DESC, id DESC);
+CREATE INDEX IF NOT EXISTS purchase_bills_supplier_idx ON purchase_bills(supplier_id, issue_date);
+-- Aynı tedarikçinin aynı fatura numarası iki kez girilmesin.
+CREATE UNIQUE INDEX IF NOT EXISTS purchase_bills_invoice_no_unique
+  ON purchase_bills(tenant_id, supplier_id, invoice_no) WHERE invoice_no IS NOT NULL;
+
+-- Kalemli faturanın satırları. Ürün seçilmiş satır o partinin (products
+-- satırı) stoğuna eklenir; stock_entry_id oluşan product_stock_entries
+-- satırıdır. Ürünsüz satır masraf olur (expense_id). Tutarlar KDV HARİÇ
+-- girilir (fatura üzerindeki gibi); stoğa yazılan alış fiyatı KDV DAHİL
+-- birim maliyettir (sipariş tutarları KDV dahil, kâr = ciro − maliyet aynı
+-- tabanda kalsın).
+CREATE TABLE IF NOT EXISTS purchase_bill_lines (
+  id               SERIAL PRIMARY KEY,
+  tenant_id        INT NOT NULL REFERENCES tenants(id),
+  purchase_bill_id INT NOT NULL,
+  position         SMALLINT NOT NULL,
+  description      VARCHAR(200) NOT NULL,
+  product_id       INT REFERENCES products(id) ON DELETE SET NULL,
+  quantity         DECIMAL(12,2) NOT NULL CHECK (quantity > 0),
+  unit_price       DECIMAL(12,2) NOT NULL CHECK (unit_price >= 0),
+  vat_rate         SMALLINT NOT NULL CHECK (vat_rate IN (0, 1, 10, 20)),
+  line_net         DECIMAL(12,2) NOT NULL,
+  line_vat         DECIMAL(12,2) NOT NULL,
+  expense_category VARCHAR(100),
+  stock_entry_id   INT REFERENCES product_stock_entries(id) ON DELETE SET NULL,
+  expense_id       INT REFERENCES expenses(id) ON DELETE SET NULL
+);
+DO $$ BEGIN
+  ALTER TABLE purchase_bill_lines ADD CONSTRAINT purchase_bill_lines_bill_tenant_fk
+    FOREIGN KEY (purchase_bill_id, tenant_id) REFERENCES purchase_bills(id, tenant_id) ON DELETE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+CREATE INDEX IF NOT EXISTS purchase_bill_lines_bill_idx ON purchase_bill_lines(purchase_bill_id, position);
+
+-- Faturadan gelen masraf satırı: Masraflar'da görünür ve raporda sayılır, ama
+-- yalnızca fatura silinerek değiştirilir.
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS purchase_bill_id INT REFERENCES purchase_bills(id) ON DELETE CASCADE;
+
+-- Tedarikçi carisi (müşteri carisinin aynası): FATURA ve borç açılışı +1
+-- (biz borçlanırız), ODEME ve avans açılışı −1. Fazla ödeme avans kalır.
+CREATE TABLE IF NOT EXISTS supplier_ledger_entries (
+  id               SERIAL PRIMARY KEY,
+  tenant_id        INT NOT NULL REFERENCES tenants(id),
+  supplier_id      INT NOT NULL,
+  kind             VARCHAR(8) NOT NULL CHECK (kind IN ('FATURA', 'ODEME', 'ACILIS')),
+  direction        SMALLINT NOT NULL CHECK (direction IN (1, -1)),
+  amount           DECIMAL(12,2) NOT NULL CHECK (amount > 0),
+  entry_date       DATE NOT NULL,
+  -- Borç satırlarında (fatura, borç açılışı) vade: gecikmiş/ödenecek ayrımı.
+  due_date         DATE,
+  description      TEXT,
+  payment_type     TEXT,
+  kasa_id          INT,
+  purchase_bill_id INT,
+  created_by       INT REFERENCES users(id) ON DELETE SET NULL,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (kind <> 'FATURA' OR (direction = 1 AND purchase_bill_id IS NOT NULL)),
+  CHECK (kind <> 'ODEME' OR (direction = -1 AND payment_type IS NOT NULL AND due_date IS NULL)),
+  CHECK (kind = 'ODEME' OR (payment_type IS NULL AND kasa_id IS NULL))
+);
+DO $$ BEGIN
+  ALTER TABLE supplier_ledger_entries ADD CONSTRAINT supplier_ledger_supplier_tenant_fk
+    FOREIGN KEY (supplier_id, tenant_id) REFERENCES suppliers(id, tenant_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  ALTER TABLE supplier_ledger_entries ADD CONSTRAINT supplier_ledger_kasa_tenant_fk
+    FOREIGN KEY (kasa_id, tenant_id) REFERENCES kasalar(id, tenant_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  ALTER TABLE supplier_ledger_entries ADD CONSTRAINT supplier_ledger_bill_tenant_fk
+    FOREIGN KEY (purchase_bill_id, tenant_id) REFERENCES purchase_bills(id, tenant_id) ON DELETE CASCADE;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+CREATE INDEX IF NOT EXISTS supplier_ledger_supplier_idx ON supplier_ledger_entries(supplier_id, entry_date, id);
+CREATE INDEX IF NOT EXISTS supplier_ledger_tenant_date_idx ON supplier_ledger_entries(tenant_id, entry_date);
+CREATE UNIQUE INDEX IF NOT EXISTS supplier_ledger_one_bill_entry ON supplier_ledger_entries(purchase_bill_id) WHERE kind = 'FATURA';
+-- Regresyon bulguları (2026-12-01):
+-- Tedarikçi başına tek açılış bakiyesi (iki kez girilirse borç iki kez sayılırdı).
+CREATE UNIQUE INDEX IF NOT EXISTS supplier_ledger_one_opening ON supplier_ledger_entries(supplier_id) WHERE kind = 'ACILIS';
+-- Mail Order eşleşmesi (loadSupplierLedger) ödeme tipine göre arar; order_payments'ta
+-- bu indeks yoktu (order_services'te var) ve sorgu tüm firmaların ödemelerini tarıyordu.
+CREATE INDEX IF NOT EXISTS order_payments_payment_type_idx ON order_payments(payment_type);
+CREATE INDEX IF NOT EXISTS customer_ledger_entries_payment_type_idx ON customer_ledger_entries(tenant_id, payment_type) WHERE entry_type = 'MANUEL';

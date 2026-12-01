@@ -15,3 +15,11 @@ export const NOT_FOUND_BODY = { error: "Kayıt bulunamadı." } as const;
 export function asObject(body: unknown): Record<string, unknown> {
   return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
 }
+
+// Kuruşa yuvarlanmış tutar; 0 < tutar < 1e10 değilse null. Kontrol yuvarlamadan
+// SONRA — 0,001 kontrolden geçip 0'a yuvarlanınca DB CHECK'i 500 veriyordu.
+export function parseAmount(raw: unknown): number | null {
+  if (raw == null || String(raw).trim() === "") return null;
+  const n = Math.round(Number(raw) * 100) / 100;
+  return Number.isFinite(n) && n > 0 && n < 1e10 ? n : null;
+}

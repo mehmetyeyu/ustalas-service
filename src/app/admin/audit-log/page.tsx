@@ -49,6 +49,14 @@ const ACTION_LABELS: Record<string, string> = {
   "employee.entry_add": "Maaş/Prim/Ödeme Eklendi",
   "employee.entry_delete": "Maaş/Prim/Ödeme Silindi",
   "employee.payroll": "Aylık Maaşlar Eklendi",
+  "supplier.create": "Tedarikçi Eklendi",
+  "supplier.update": "Tedarikçi Düzenlendi",
+  "supplier.delete": "Tedarikçi Silindi",
+  "supplier.payment": "Tedarikçiye Ödeme",
+  "supplier.opening": "Tedarikçi Açılış Bakiyesi",
+  "supplier.entry_delete": "Tedarikçi Cari Kaydı Silindi",
+  "purchase_bill.create": "Alış Faturası Girildi",
+  "purchase_bill.delete": "Alış Faturası Silindi",
 };
 
 const LIMIT = 30;

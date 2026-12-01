@@ -9,3 +9,10 @@
 export function isEmployeesEnabled(_tenant: { addons?: readonly string[] | null }): boolean {
   return true;
 }
+
+// Ön muhasebe (tedarikçi carisi, alış faturası; bkz. docs/on-muhasebe-tasarim.md).
+// Kullanıcı kararı 2026-12-01: herkese açık başlar. Ücretliye çevirmek için
+// isEmployeesEnabled'daki adımların aynısı ("accounting" eki).
+export function isAccountingEnabled(_tenant: { addons?: readonly string[] | null } | number | null | undefined): boolean {
+  return true;
+}

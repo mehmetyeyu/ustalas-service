@@ -36,6 +36,12 @@ export const TENANT_ID_TABLES_IN_DELETE_ORDER = [
   // employees.user_id → users (SET NULL).
   "employee_entries",
   "employees",
+  // Ön muhasebe: cari kayıtları kasalar/suppliers/purchase_bills'e, fatura
+  // satırları product_stock_entries/expenses'e bağlı; purchase_bills silinince
+  // faturadan gelen masraflar CASCADE ile gider. suppliers/products'tan önce.
+  "supplier_ledger_entries",
+  "purchase_bill_lines",
+  "purchase_bills",
   "expenses",
   "recurring_expenses",
   // quotes, quote_lines'ı CASCADE ile götürür; quote_lines.service_id

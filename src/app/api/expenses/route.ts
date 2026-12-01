@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const result = await pool.query(
-      `SELECT id, expense_date::text AS expense_date, category, description, amount::float AS amount, payment_type, recurring_expense_id, kasa_id
+      `SELECT id, expense_date::text AS expense_date, category, description, amount::float AS amount, payment_type, recurring_expense_id, kasa_id, purchase_bill_id
        FROM expenses
        WHERE tenant_id = $1 AND expense_date >= $2 AND expense_date < $3
        ORDER BY expense_date DESC, id DESC`,

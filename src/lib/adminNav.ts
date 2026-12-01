@@ -1,5 +1,5 @@
 import { hasPermission, type PermissionUser } from "./permissions";
-import { isEmployeesEnabled } from "./modules";
+import { isAccountingEnabled, isEmployeesEnabled } from "./modules";
 
 // Panel menüsü — hem panel layout'u (src/app/admin/layout.tsx) hem panelin
 // dışındaki sipariş formu ("/", yeni görünümde aynı sol menüyle açılır, bkz.
@@ -8,26 +8,43 @@ import { isEmployeesEnabled } from "./modules";
 // `resource: null` → her authenticated kullanıcıya (admin da staff da) her
 // zaman görünür. staff için görünürlük ilgili "<resource>.view" iznine bağlı
 // — bkz. src/lib/permissions.ts (aynı kaynak/aksiyon taksonomisi).
+// Menü dört gruba ayrılır (kullanıcı kararı 2026-12-01: başlıklı, hep açık —
+// 16 madde tek listede küçük ekranda kaydırma istiyordu). Grup sırası
+// NAV_GROUPS, grup içi sıra bu dizideki sıra. "Yeni" rozeti yalnızca gerçekten
+// yeni olanda.
+export const NAV_GROUPS = ["Operasyon", "Stok", "Cari", "Finans"] as const;
+export type NavGroup = (typeof NAV_GROUPS)[number];
+
 export const NAV_ITEMS = [
-  { href: "/admin/orders", label: "Siparişler", resource: "orders" },
-  { href: "/admin/products", label: "Ürünler", resource: "products" },
-  { href: "/admin/storage", label: "Depolama", resource: "storage" },
-  { href: "/admin/reports", label: "Raporlar", resource: "reports" },
-  { href: "/admin/kasa", label: "Kasa", resource: "kasa" },
-  { href: "/admin/expenses", label: "Masraflar", resource: "expenses" },
+  { href: "/admin/orders", label: "Siparişler", resource: "orders", group: "Operasyon" },
+  { href: "/admin/appointments", label: "Randevular", resource: "appointments", group: "Operasyon" },
+  { href: "/admin/takvim", label: "Takvim", resource: "calendar", group: "Operasyon" },
+  { href: "/admin/quotes", label: "Teklifler", resource: "quotes", group: "Operasyon" },
+  { href: "/admin/storage", label: "Depolama", resource: "storage", group: "Operasyon" },
+  { href: "/admin/products", label: "Ürünler", resource: "products", group: "Stok" },
+  { href: "/admin/shared-stock", label: "Paylaşılan Stok", resource: "shared_stock", group: "Stok" },
+  { href: "/admin/services", label: "Hizmetler", resource: "services", group: "Stok" },
+  { href: "/admin/customers", label: "Müşteriler", resource: "customers", group: "Cari" },
+  { href: "/admin/suppliers", label: "Tedarikçiler", resource: "suppliers", group: "Cari" },
+  // Ön muhasebe (src/lib/modules.ts isAccountingEnabled).
+  { href: "/admin/alis-faturalari", label: "Alış Faturaları", resource: "purchases", module: "accounting", isNew: true, group: "Cari" },
+  { href: "/admin/kasa", label: "Kasa", resource: "kasa", group: "Finans" },
+  { href: "/admin/expenses", label: "Masraflar", resource: "expenses", group: "Finans" },
+  // Ücretli ek özellik (src/lib/addons.ts) — yalnızca firmada açıkken görünür.
+  { href: "/admin/invoices", label: "Faturalar", resource: "invoices", addon: "einvoice", group: "Finans" },
   // Yalnızca Yönetici (maaş bilgisi hassas) ve kapatılabilir modül
   // (src/lib/modules.ts) — personelde ve kapalıyken menüde görünmez.
-  { href: "/admin/calisanlar", label: "Çalışanlar", resource: "employees", module: "employees", adminOnly: true, isNew: true },
-  { href: "/admin/services", label: "Hizmetler", resource: "services" },
-  { href: "/admin/customers", label: "Müşteriler", resource: "customers" },
-  { href: "/admin/suppliers", label: "Tedarikçiler", resource: "suppliers" },
-  { href: "/admin/shared-stock", label: "Paylaşılan Stok", resource: "shared_stock", isNew: true },
-  { href: "/admin/appointments", label: "Randevular", resource: "appointments" },
-  { href: "/admin/takvim", label: "Takvim", resource: "calendar", isNew: true },
-  { href: "/admin/quotes", label: "Teklifler", resource: "quotes", isNew: true },
-  // Ücretli ek özellik (src/lib/addons.ts) — yalnızca firmada açıkken görünür.
-  { href: "/admin/invoices", label: "Faturalar", resource: "invoices", addon: "einvoice", isNew: true },
+  { href: "/admin/calisanlar", label: "Çalışanlar", resource: "employees", module: "employees", adminOnly: true, group: "Finans" },
+  { href: "/admin/reports", label: "Raporlar", resource: "reports", group: "Finans" },
 ] as const;
+
+// Görünür maddeleri grup başlıklarıyla döner; boş grup (personelde izni
+// olmayan) hiç çıkmaz.
+export function groupNav<T extends { href: string; group?: string }>(items: readonly T[]): { label: string; items: T[] }[] {
+  return NAV_GROUPS
+    .map((g) => ({ label: g as string, items: items.filter((i) => (i.group ?? "Operasyon") === g) }))
+    .filter((g) => g.items.length > 0);
+}
 
 // Kullanıcılar/Genel Ayarlar hiçbir zaman staff'a devredilemez (bkz. plan) —
 // bu ikisi resource=null DEĞİL, "adminOnly" — staff için filtrelenirken
@@ -49,7 +66,7 @@ export const SETTINGS_ITEMS = [
 
 ] as const;
 
-export type NavItem = { href: string; label: string; isNew?: boolean };
+export type NavItem = { href: string; label: string; isNew?: boolean; group?: string };
 
 export const ROLE_LABELS: Record<string, string> = { admin: "Yönetici", staff: "Personel", super_admin: "Süper Admin" };
 
@@ -64,7 +81,7 @@ export function visibleAdminNav(
   // görünmesin.
   const addonOk = (item: (typeof NAV_ITEMS)[number]) =>
     (!("addon" in item) || (!loading && !!user?.addons?.includes(item.addon))) &&
-    (!("module" in item) || isEmployeesEnabled({ addons: user?.addons }));
+    (!("module" in item) || (item.module === "accounting" ? isAccountingEnabled({ addons: user?.addons }) : isEmployeesEnabled({ addons: user?.addons })));
   const navItems: readonly NavItem[] = (loading || user?.role === "admin"
     ? NAV_ITEMS
     : NAV_ITEMS.filter((item) => user && !("adminOnly" in item) && hasPermission(user, `${item.resource}.view`))).filter(addonOk);

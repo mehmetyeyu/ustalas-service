@@ -706,6 +706,27 @@ Tasarım ve kararlar: [docs/calisanlar-tasarim.md](docs/calisanlar-tasarim.md). 
 
 ---
 
+### 29. Ön Muhasebe — Tedarikçi carisi ve alış faturası (Faz 1, 2026-12-01)
+
+Tasarım ve kararlar: [docs/on-muhasebe-tasarim.md](docs/on-muhasebe-tasarim.md) (Paraşüt staging analizi üzerine). Lastik akışına dokunmaz: sipariş satırındaki serbest metin tedarikçi adı ve elle stok girişi olduğu gibi kalır. Modül anahtarı `isAccountingEnabled` (`src/lib/modules.ts`, şimdilik herkese açık — kullanıcı kararı).
+
+- **Tedarikçi kartı:** `suppliers` genişledi (VKN/TCKN, vergi dairesi, telefon, e-posta, adres, IBAN, yetkili, `payment_term_days`, not). `GET /api/suppliers` varsayılanı sipariş formu için `[{id,name}]` dizini olarak kaldı; `?view=balances` Tedarikçiler sayfası (bakiye, gecikmiş, avans, 7 gün içinde vadesi gelen). Faturası/carisi olan tedarikçi silinmez (409).
+- **Cari** (`supplier_ledger_entries`, müşteri carisinin aynası): `FATURA` (+), `ODEME` (−, ödeme şekli + kasa), `ACILIS` (± borç/avans). Özet ve açık kalemler ortak FIFO'dan (`src/lib/ledgerFifo.ts`, Çalışanlar da kullanır): ödeme en eski borçtan düşer (müşteri geri bildirimi: "fatura bazlı değil, vade önemli"); faturayla birlikte "Şimdi ödendi" girilen ödeme (`purchase_bill_id`'li ODEME) önce o faturayı kapatır (`target_id`). Ödeme ve açılış silinebilir, düzenlenmez.
+- **Mail Order:** siparişte (`order_payments` / satır bazlı `order_services`) ya da müşteri carisinde (`MANUEL` tahsilat) ödeme tipi `"<Tedarikçi> Mail Order"` olan tahsilat, para distribütöre gittiği için o tedarikçinin carisine **hesaplanmış** ödeme satırı olarak girer (`loadSupplierLedger`, saklanmaz). Yalnızca cari başlangıcından (tedarikçinin ilk cari kaydının tarihi) itibaren sayılır — geçmiş yılların Mail Order'ları ilk faturada avans gibi görünmesin. Eşleşme ada göre: tedarikçi yeniden adlandırılırsa eski adla alınanlar eşleşmez. Kasaya girmez. Tedarikçiye elle ödemede "Cari" ve Mail Order seçilmez.
+- **Alış faturası** (`purchase_bills` + `purchase_bill_lines`): kalemli (satır: miktar × birim fiyat KDV hariç, KDV %20/10/1/0) ya da hızlı (toplam + KDV). Faz 1 yalnızca TL. Tek transaction'da (`createPurchaseBill`): ürün seçili satır o partinin `stock_qty`'sine eklenir + `product_stock_entries` satırı (alış fiyatı **KDV dahil** birim maliyet, `products.purchase_price` de güncellenir — sipariş tutarları KDV dahil, kâr aynı tabanda); ürünsüz satır ve hızlı fatura `expenses`'e `purchase_bill_id`'li masraf olarak yazılır (ödeme tipi yok → kasaya dokunmaz). Stok satırları masraf yazılmaz (maliyeti satışta `cost_price` ile zaten gider) → çift sayım yok. Cariye `FATURA` borcu, vade boşsa fatura tarihi + tedarikçinin vade günü. Aynı tedarikçinin aynı fatura numarası ikinci kez girilemez (409). Tedarikçi adla yazılırsa yoksa açılır.
+- **Silme (iptal):** stok girişleri geri alınır (o partide yeterli stok kalmadıysa — satılmışsa — 409), masraflar/cari borç/faturayla girilen ödeme CASCADE ile gider. Faturadan gelen masraf Masraflar'dan düzenlenemez/silinemez (409, ekranda "Alış faturası" rozeti ve bağlantısı).
+- **Kasa:** tedarikçi ödemesi Kasa defterine `TEDARIKCI` kaynağı ("Tedarikçi Ödemesi", karta bağlantı), nakit özeti de sayar; `KASA_ID_TABLES`'a eklendi.
+- **İzinler:** `suppliers.manage_balance` (ödeme, açılış, faturayla "Şimdi ödendi"), yeni kaynak `purchases` (view/create/delete; `/admin/alis-faturalari`). Bakiyeler `suppliers.view` ister.
+- **Ekranlar:** Tedarikçiler (özet kartları, filtre, bakiyeli liste), Tedarikçi kartı (açık kalemler, ekstre — yürüyen bakiye, Mail Order satırları siparişe bağlantılı), Alış Faturaları (liste, arama, tarih), Yeni Alış Faturası (ürün arama `GET /api/purchase-bills/products`, satır satır stok/masraf, kaydedince ne olacağının özeti), fatura detayı (ödeme durumu FIFO'dan).
+- **Doğrulama (2026-12-01):** 49 kontrollük API testi (dev, gerçek istek): kart, açılış, kalemli fatura (stok 2→12, alış fiyatı KDV dahil, nakliye masrafı), aynı fatura no 409, kısmi ödeme ve gecikmiş, kasa satırı, Mail Order'ın borcu düşürmesi, liste/dizin biçimi, masraf ve cari kilitleri, hızlı fatura + şimdi ödendi + silme, satılmış stoklu fatura silinmez.
+- **Menü grupları (2026-12-01):** 16 madde tek listede küçük ekranda kaydırma istiyordu → sol menü başlıklı, hep açık dört gruba ayrıldı (`NAV_GROUPS`/`groupNav`, `src/lib/adminNav.ts`): Operasyon (Siparişler, Randevular, Takvim, Teklifler, Depolama), Stok (Ürünler, Paylaşılan Stok, Hizmetler), Cari (Müşteriler, Tedarikçiler, Alış Faturaları), Finans (Kasa, Masraflar, Faturalar, Çalışanlar, Raporlar). Personelde izni olmayan grup hiç görünmez. "Yeni" rozeti yalnızca Alış Faturaları'nda; Teklifler, Çalışanlar ve Alış Faturaları'na kendi ikonları verildi.
+- **Tam regresyon (2026-12-01; Ustalas, ön muhasebeci, test mühendisi, performans gözüyle):** düzeltilenler —
+  - *Muhasebe:* tedarikçi başına tek açılış bakiyesi (benzersiz indeks, 409); açılış tarihinden önceye fatura/ödeme girilemez, açılış carideki ilk kayıttan sonraya tarihlenemez (aksi hâlde aynı borç iki kez sayılırdı; Paraşüt de engeller). Fatura no boşluksuz büyük harfe normalleşir ("ald 001" = "ALD001", mükerrer giriş 409).
+  - *Uç durum:* stoğa giren satır miktarı en fazla 100.000 (INT stok taşmasın).
+  - *Ustalas:* fatura satırında seçilen parti başka tedarikçinin partisiyse uyarı; "zaten var" hatası, siparişlerden otomatik eklenen tedarikçiyi listeden açıp düzenlemeyi söyler.
+  - *Performans:* `order_payments(payment_type)` ve `customer_ledger_entries(tenant_id, payment_type)` indeksleri (Mail Order eşleşmesi tüm firmaların ödemelerini tarıyordu). Özet ve açık kalemler artık SQL'de (`remainingCte`: etkin borç = tutar − kendi hedefli ödemesi, havuz = hedefsiz ödemeler + fazlalar, borçlar sırayla karşılanır); Mail Order günlük toplanır; ekstre yürüyen bakiyesi SQL penceresiyle, en yeni 300 satır. Sentetik yük (geçici firma: 30.000 sipariş, 10.000 Mail Order, 50 tedarikçi, 3.000 fatura; ölçüm sonrası silindi): liste 14.550 satır/≈14 sn → tedarikçi başına 1 satır/≈1 sn (yerelden ABD'deki dev veritabanına ≈0,2 sn gidiş-dönüşle; sorgu ≈85 ms). Liste, kart ve bağımsız akışlı FIFO 50 tedarikçide birebir aynı (fark 0).
+  - Koşulan setler: ön muhasebe API 49/49, uç durum 27/27 (açılış kuralları, fatura no, sınırlar, başka firmanın kasası, 5 eşzamanlı aynı fatura no → 1 kayıt, 3 eşzamanlı silme → stok bir kez geri, ürünü silinmiş fatura, müşteri carisinden Mail Order, masrafın raporda görünmesi), izin + firma ayrımı 19/19, genel akışlar 116/116, Çalışanlar uç durum 185/185, 147 uçta oturumsuz ve bozuk gövde taraması 5xx 0, birim testler 527.
+
 ## Ortam Değişkenleri (.env.local)
 
 ```env
@@ -845,6 +866,9 @@ Tam ve güncel şema `database/schema.sql` dosyasındadır (idempotent — tekra
 | GET/POST | `/api/expenses`, `/api/expenses/:id` (PUT/DELETE) | Masraf CRUD (admin) — GET `year`/`month` filtreler; POST `{ items: [...] }` çoklu satırı tek transaction'da ekler |
 | GET/POST | `/api/employees`, `/api/employees/:id` (GET/PUT/DELETE), `/api/employees/:id/archive` (POST) | Çalışanlar (Bölüm 28) — liste arama/filtre/arşiv/sıralama + toplamlar; kaydı olan çalışan silinmez (409) |
 | POST/DELETE | `/api/employees/:id/entries`, `/api/employees/:id/entries/:entryId` | Maaş / prim / ödeme ekle, sil (`employees.manage_balance`); ödeme Kasa defterine düşer |
+| GET/POST/PATCH/DELETE | `/api/suppliers` (`?view=balances`), `/api/suppliers/:id` | Tedarikçi dizini / kart + cari özeti, açık kalemler, ekstre (Bölüm 29) |
+| POST/DELETE | `/api/suppliers/:id/entries`, `/api/suppliers/:id/entries/:entryId` | Tedarikçiye ödeme / açılış bakiyesi (`suppliers.manage_balance`) |
+| GET/POST | `/api/purchase-bills`, `/api/purchase-bills/:id` (GET/DELETE), `/api/purchase-bills/products`, `/api/purchase-bills/options` | Alış faturası liste/giriş/detay/silme, satır ürün arama, "Şimdi ödendi" seçenekleri |
 | GET/POST | `/api/employees/payroll?month=YYYY-MM` | Ayın sabit maaşları: önizleme / ekle (aynı ay ikinci kez eklenmez) |
 | GET | `/api/expenses/categories` | Bugüne kadar fiilen kullanılmış masraf kategorileri (distinct, tüm zamanlar) — Kategori alanı önerisi için |
 | GET/POST | `/api/recurring-expenses`, `/api/recurring-expenses/:id` (PUT/DELETE) | Sabit gider şablonu CRUD (admin) — PUT `is_active` ile aktif/pasif de yapılır |
@@ -974,6 +998,8 @@ Tam ve güncel şema `database/schema.sql` dosyasındadır (idempotent — tekra
 /admin/reports                → İstatistik & raporlama (admin)
 /admin/expenses               → Masraflar (admin)
 /admin/calisanlar             → Çalışanlar (Bölüm 28)
+/admin/suppliers[/:id]        → Tedarikçiler, tedarikçi kartı (Bölüm 29)
+/admin/alis-faturalari[/yeni|/:id] → Alış faturaları (Bölüm 29)
 /admin/calisanlar/[id]        → Çalışan detayı: bakiye, açık kalemler, hareketler
 /admin/services               → Hizmet & fiyat yönetimi (admin)
 /admin/storage                → Depolama yönetimi (admin)

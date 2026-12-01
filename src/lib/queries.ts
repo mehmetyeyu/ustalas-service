@@ -31,6 +31,13 @@ export const queryKeys = {
   employees: ["employees"] as const,
   employeeList: (params: string) => ["employees", "list", params] as const,
   employee: (id: string) => ["employees", "detail", id] as const,
+  // Ön muhasebe: tedarikçi bakiyeleri ve kartı "suppliers" önekinde (dizinle
+  // birlikte tazelenir), alış faturaları "purchase-bills" önekinde.
+  supplierBalances: ["suppliers", "balances"] as const,
+  supplierCard: (id: string) => ["suppliers", "card", id] as const,
+  purchaseBills: ["purchase-bills"] as const,
+  purchaseBillList: (params: string) => ["purchase-bills", "list", params] as const,
+  purchaseBill: (id: string) => ["purchase-bills", "detail", id] as const,
 };
 
 // Önbelleği artık TanStack yönettiği için tarayıcının HTTP önbelleği (bazı
@@ -133,6 +140,20 @@ export function useEmployeeList<T>(params: string, enabled = true) {
 export function useEmployee<T>(id: string) {
   return useQuery({ queryKey: queryKeys.employee(id), queryFn: () => fetchJson<T>(`/api/employees/${id}`), staleTime: 30 * 1000 });
 }
+// Tedarikçi carisi ve alış faturaları — kasa/stokla birlikte değişir, kısa
+// süre taze; asıl tazelik invalidateAfter(..., "purchase").
+export function useSupplierBalances<T>(enabled = true) {
+  return useQuery({ queryKey: queryKeys.supplierBalances, queryFn: () => fetchJson<T>("/api/suppliers?view=balances"), staleTime: 30 * 1000, enabled });
+}
+export function useSupplierCard<T>(id: string) {
+  return useQuery({ queryKey: queryKeys.supplierCard(id), queryFn: () => fetchJson<T>(`/api/suppliers/${id}`), staleTime: 30 * 1000 });
+}
+export function usePurchaseBillList<T>(params: string, enabled = true) {
+  return useQuery({ queryKey: queryKeys.purchaseBillList(params), queryFn: () => fetchJson<T>(`/api/purchase-bills?${params}`), staleTime: 30 * 1000, enabled });
+}
+export function usePurchaseBill<T>(id: string) {
+  return useQuery({ queryKey: queryKeys.purchaseBill(id), queryFn: () => fetchJson<T>(`/api/purchase-bills/${id}`), staleTime: 30 * 1000 });
+}
 export function useCompanyInfo<T>() {
   return useQuery({ queryKey: queryKeys.companyInfo, queryFn: () => fetchJson<T>("/api/company-info"), staleTime: REFERENCE_STALE_MS });
 }
@@ -158,6 +179,9 @@ const AFFECTS = {
   // Çalışan/maaş/ödeme: liste ve detay; ödeme kasa defterini de değiştirir
   // ama Kasa sayfası TanStack kullanmıyor (her açılışta çeker).
   employee: [queryKeys.employees],
+  // Alış faturası/tedarikçi ödemesi: cari (suppliers öneki), fatura listesi,
+  // stok (kalemli fatura), yeni tedarikçi adı (dizin).
+  purchase: [queryKeys.suppliers, queryKeys.purchaseBills, queryKeys.products],
 } as const;
 
 export function invalidateAfter(queryClient: QueryClient, what: keyof typeof AFFECTS) {

@@ -82,6 +82,13 @@ export async function GET() {
            -- PERSONEL kaynağı).
            SELECT amount AS total FROM employee_entries
            WHERE tenant_id = $1 AND kind = 'ODEME' AND payment_type = 'Nakit'
+
+           UNION ALL
+
+           -- Tedarikçiye nakit ödeme (bkz. src/app/api/kasa/route.ts
+           -- TEDARIKCI kaynağı).
+           SELECT amount AS total FROM supplier_ledger_entries
+           WHERE tenant_id = $1 AND kind = 'ODEME' AND payment_type = 'Nakit'
          ) combined2)::float AS expense`,
       [user.tenantId]
     );

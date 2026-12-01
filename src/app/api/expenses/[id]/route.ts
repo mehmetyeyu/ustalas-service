@@ -4,6 +4,12 @@ import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { parseDbId } from "@/lib/employees";
 import { LOCKED_SALARY_ERROR, canSeeSalaries, isLockedSalaryRow } from "@/lib/salaryPrivacy";
+
+const PURCHASE_BILL_EXPENSE_ERROR = "Bu masraf bir alış faturasından geliyor; değiştirmek için faturayı silip yeniden girin.";
+async function isPurchaseBillExpense(id: string, tenantId: number): Promise<boolean> {
+  const { rows } = await pool.query("SELECT 1 FROM expenses WHERE id = $1 AND tenant_id = $2 AND purchase_bill_id IS NOT NULL", [id, tenantId]);
+  return rows.length > 0;
+}
 import { resolveKasaId, InvalidKasaError } from "@/lib/kasalar";
 import { invalidBody, readJson } from "@/lib/apiBody";
 
@@ -22,6 +28,10 @@ export async function PUT(
     // Maaş gizliliği: personel maskelenmiş maaş satırını değiştiremez.
     if (!canSeeSalaries(user) && (await isLockedSalaryRow(pool, "expenses", id, user.tenantId!))) {
       return NextResponse.json({ error: LOCKED_SALARY_ERROR }, { status: 403 });
+    }
+    // Alış faturasından gelen masraf yalnızca fatura silinerek değişir.
+    if (await isPurchaseBillExpense(id, user.tenantId!)) {
+      return NextResponse.json({ error: PURCHASE_BILL_EXPENSE_ERROR }, { status: 409 });
     }
     const reqBody = await readJson(request);
     if (!reqBody) return invalidBody();
@@ -85,6 +95,10 @@ export async function DELETE(
     // Maaş gizliliği: personel maskelenmiş maaş satırını değiştiremez.
     if (!canSeeSalaries(user) && (await isLockedSalaryRow(pool, "expenses", id, user.tenantId!))) {
       return NextResponse.json({ error: LOCKED_SALARY_ERROR }, { status: 403 });
+    }
+    // Alış faturasından gelen masraf yalnızca fatura silinerek değişir.
+    if (await isPurchaseBillExpense(id, user.tenantId!)) {
+      return NextResponse.json({ error: PURCHASE_BILL_EXPENSE_ERROR }, { status: 409 });
     }
     const result = await pool.query("DELETE FROM expenses WHERE id = $1 AND tenant_id = $2", [id, user.tenantId]);
     if (result.rowCount === 0) {

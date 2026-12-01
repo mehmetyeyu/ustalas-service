@@ -41,6 +41,7 @@ const RESOURCE_LABELS: Record<string, string> = {
   products: "Ürünler",
   customers: "Müşteriler",
   suppliers: "Tedarikçiler",
+  purchases: "Alış Faturaları",
   expenses: "Masraflar",
   kasa: "Kasa",
   shared_stock: "Paylaşılan Stok",

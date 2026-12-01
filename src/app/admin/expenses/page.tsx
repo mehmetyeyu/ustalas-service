@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, useMemo } from "react";
 import { formatCurrency } from "@/lib/format";
 import { DEFAULT_EXPENSE_CATEGORIES } from "@/lib/expenseCategories";
@@ -21,6 +22,8 @@ interface Expense {
   payment_type: string | null;
   recurring_expense_id: number | null;
   kasa_id: number | null;
+  // Alış faturasından geldiyse (ön muhasebe) — yalnızca fatura silinerek değişir.
+  purchase_bill_id?: number | null;
   // Maaş gizliliği: personelde maaş kategorisindeki satır maskeli gelir
   // (src/lib/salaryPrivacy.ts) — düzenlenemez/silinemez.
   masked?: true;
@@ -481,13 +484,16 @@ export default function ExpensesPage() {
                       {exp.recurring_expense_id != null && (
                         <span className="ml-2 inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-600 align-middle">Sabit</span>
                       )}
+                      {exp.purchase_bill_id != null && (
+                        <Link prefetch={false} href={`/admin/alis-faturalari/${exp.purchase_bill_id}`} className="ml-2 inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 text-blue-600 align-middle hover:underline">Alış faturası</Link>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-gray-600">{exp.description || <span className="text-gray-400">—</span>}</td>
                     <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{exp.payment_type || <span className="text-gray-400">—</span>}</td>
                     <td className="px-4 py-3 text-right text-gray-800 font-medium whitespace-nowrap">{formatCurrency(exp.amount)}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-0.5 sm:gap-3 whitespace-nowrap">
-                        {canEdit && !exp.masked && (
+                        {canEdit && !exp.masked && exp.purchase_bill_id == null && (
                         <button
                           onClick={() => openEdit(exp)}
                           title="Düzenle"
@@ -501,7 +507,7 @@ export default function ExpensesPage() {
                           <span className="hidden sm:inline">Düzenle</span>
                         </button>
                         )}
-                        {canDelete && !exp.masked && (
+                        {canDelete && !exp.masked && exp.purchase_bill_id == null && (
                         <button
                           onClick={() => handleDelete(exp.id)}
                           title="Sil"
