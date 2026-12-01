@@ -26,6 +26,11 @@ export const queryKeys = {
   productStockCodes: (supplier: string) => ["products", "stock-codes", supplier] as const,
   // Siparişlerde gerçekten kullanılmış ödeme şekilleri (filtre seçenekleri).
   orderPaymentTypes: ["orders", "payment-types"] as const,
+  // Çalışanlar listesi (filtre parametreleri anahtarın parçası) ve detay —
+  // ortak "employees" öneki altında, bir yazmadan sonra hepsi birden tazelenir.
+  employees: ["employees"] as const,
+  employeeList: (params: string) => ["employees", "list", params] as const,
+  employee: (id: string) => ["employees", "detail", id] as const,
 };
 
 // Önbelleği artık TanStack yönettiği için tarayıcının HTTP önbelleği (bazı
@@ -120,6 +125,14 @@ export function useStockCodes(supplier: string) {
 export function useOrderPaymentTypes() {
   return useQuery({ queryKey: queryKeys.orderPaymentTypes, queryFn: () => fetchJson<string[]>("/api/orders/payment-types"), staleTime: REFERENCE_STALE_MS });
 }
+// Çalışan verisi kasa/ödeme ile birlikte değişir — kısa süre taze sayılır,
+// asıl tazelik yazmadan sonra invalidateAfter(..., "employee").
+export function useEmployeeList<T>(params: string, enabled = true) {
+  return useQuery({ queryKey: queryKeys.employeeList(params), queryFn: () => fetchJson<T>(`/api/employees?${params}`), staleTime: 30 * 1000, enabled });
+}
+export function useEmployee<T>(id: string) {
+  return useQuery({ queryKey: queryKeys.employee(id), queryFn: () => fetchJson<T>(`/api/employees/${id}`), staleTime: 30 * 1000 });
+}
 export function useCompanyInfo<T>() {
   return useQuery({ queryKey: queryKeys.companyInfo, queryFn: () => fetchJson<T>("/api/company-info"), staleTime: REFERENCE_STALE_MS });
 }
@@ -142,6 +155,9 @@ const AFFECTS = {
   companyInfo: [queryKeys.companyInfo],
   // Teklif kaydı listede olmayan işlem adlarını Hizmetler'e ekler (resolveServiceIds).
   quote: [queryKeys.services],
+  // Çalışan/maaş/ödeme: liste ve detay; ödeme kasa defterini de değiştirir
+  // ama Kasa sayfası TanStack kullanmıyor (her açılışta çeker).
+  employee: [queryKeys.employees],
 } as const;
 
 export function invalidateAfter(queryClient: QueryClient, what: keyof typeof AFFECTS) {

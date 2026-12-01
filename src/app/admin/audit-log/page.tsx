@@ -41,6 +41,14 @@ const ACTION_LABELS: Record<string, string> = {
   "invoice.cancel": "Fatura İptal Edildi",
   "einvoice.connect": "e-Fatura Bağlantısı Kuruldu",
   "einvoice.disconnect": "e-Fatura Bağlantısı Kesildi",
+  "employee.create": "Çalışan Eklendi",
+  "employee.update": "Çalışan Düzenlendi",
+  "employee.archive": "Çalışan Arşivlendi",
+  "employee.unarchive": "Çalışan Arşivden Çıkarıldı",
+  "employee.delete": "Çalışan Silindi",
+  "employee.entry_add": "Maaş/Prim/Ödeme Eklendi",
+  "employee.entry_delete": "Maaş/Prim/Ödeme Silindi",
+  "employee.payroll": "Aylık Maaşlar Eklendi",
 };
 
 const LIMIT = 30;

@@ -44,6 +44,9 @@ export default function GeneralSettingsPage() {
   const [orderLineDisplay, setOrderLineDisplay] = useState<OrderLineField[]>(DEFAULT_ORDER_LINE_DISPLAY);
   const [customOrderNoEnabled, setCustomOrderNoEnabled] = useState(false);
   const [plateRequired, setPlateRequired] = useState(true);
+  // Çalışanlar: maaş/prim raporda hakediş tarihinde mi (açık, varsayılan),
+  // ödeme tarihinde mi (kapalı) gider sayılır — bkz. /api/reports.
+  const [salaryAccrual, setSalaryAccrual] = useState(true);
   const [quoteNoFormat, setQuoteNoFormat] = useState("simple");
   // Randevu Ayarları sayfasının düzenlediği WhatsApp alanları — aynı sebeple
   // (yukarıdaki widget yorumuna bkz.) burada da olduğu gibi korunması
@@ -96,6 +99,7 @@ export default function GeneralSettingsPage() {
         setOrderLineDisplay(sanitizeOrderLineDisplay(data.order_line_display) ?? DEFAULT_ORDER_LINE_DISPLAY);
         setCustomOrderNoEnabled(!!data.custom_order_no_enabled);
         setPlateRequired(data.plate_required !== false);
+        setSalaryAccrual(data.salary_expense_basis !== "payment");
         setQuoteNoFormat(data.quote_no_format === "yearly" ? "yearly" : "simple");
         setWhatsappEnabled(!!data.whatsapp_enabled);
         setSharedStockEnabled(!!data.shared_stock_enabled);
@@ -175,6 +179,7 @@ export default function GeneralSettingsPage() {
           order_line_display: orderLineDisplay,
           custom_order_no_enabled: customOrderNoEnabled,
           plate_required: plateRequired,
+          salary_expense_basis: salaryAccrual ? "accrual" : "payment",
           quote_no_format: quoteNoFormat,
           whatsapp_enabled: whatsappEnabled,
           shared_stock_enabled: sharedStockEnabled,
@@ -477,6 +482,21 @@ export default function GeneralSettingsPage() {
         <p className="text-xs text-gray-400 mt-1">
           Yeni tekliflere uygulanır; daha önce verilmiş tekliflerin numarası değişmez.
         </p>
+      </SettingsSection>
+
+      <SettingsSection title="Çalışanlar" description="Maaş, prim ve personel ödemelerinin Raporlar'daki gidere nasıl yansıyacağı.">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-gray-700">Maaşı Hakediş Tarihinde Gider Say</p>
+            <p className="text-xs text-gray-400 mt-1">
+              {salaryAccrual
+                ? "Açık: maaş ve prim, hak edildiği ayın gideri sayılır (Kasım maaşı Aralık'ta ödense de Kasım'a yazılır). Önerilen."
+                : "Kapalı: ödeme ve avans, yapıldığı günün gideri sayılır."}{" "}
+              Değiştirince geçmiş aylar da yeni kurala göre hesaplanır; hiçbir kayıt değişmez.
+            </p>
+          </div>
+          <Switch label="Maaşı Hakediş Tarihinde Gider Say" checked={salaryAccrual} onClick={() => setSalaryAccrual((v) => !v)} />
+        </div>
       </SettingsSection>
 
       {einvoice && <EInvoiceSettingsSection />}

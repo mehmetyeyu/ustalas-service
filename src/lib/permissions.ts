@@ -8,7 +8,11 @@
 
 export const RESOURCE_ACTIONS = {
   orders: ["view", "edit", "delete", "approve"],
-  appointments: ["view", "create", "edit", "delete", "approve"],
+  // Randevu ekleme/düzenleme izni yok: randevular yalnızca web sitesindeki
+  // widget'tan gelir, personelin elle girdiği kayıtlar Takvim'dedir
+  // (calendar.*). Bu iki izni kullanan bir ekran hiç yapılmadı, kaldırıldı
+  // (kullanıcı kararı 2026-12-01) — uçlar artık yalnızca Yönetici'ye açık.
+  appointments: ["view", "delete", "approve"],
   calendar: ["view", "create", "edit", "delete"],
   reports: ["view"],
   services: ["view", "create", "edit", "delete"],
@@ -26,6 +30,9 @@ export const RESOURCE_ACTIONS = {
   // issue: fatura kesmek/tekrar denemek; cancel: e-Arşiv iptali. Sağlayıcı
   // bağlantısı ve ayarları yalnızca admin.
   invoices: ["view", "issue", "cancel"],
+  // Çalışanlar burada YOK: maaş bilgisi hassas, modül yalnızca Yönetici'ye açık
+  // (kullanıcı kararı 2026-11-30) — Kullanıcılar/Genel Ayarlar gibi
+  // devredilemez, bkz. PAGE_RESOURCE "__admin_only__" ve employeesGuard.
 } as const;
 
 // Yalnızca ilgili ek özellik açıkken anlamlı kaynaklar — personel izin
@@ -73,6 +80,7 @@ export const PAGE_RESOURCE: { prefix: string; resource: Resource | null | "__adm
   { prefix: "/admin/customers", resource: "customers" },
   { prefix: "/admin/suppliers", resource: "suppliers" },
   { prefix: "/admin/expenses", resource: "expenses" },
+  { prefix: "/admin/calisanlar", resource: "__admin_only__" },
   { prefix: "/admin/kasa", resource: "kasa" },
   { prefix: "/admin/shared-stock", resource: "shared_stock" },
   { prefix: "/admin/quotes", resource: "quotes" },
@@ -104,7 +112,7 @@ export function canAccessPath(user: PermissionUser, pathname: string): boolean {
 // sayfayı döner; hiçbir sayfa izni yoksa null (o zaman header'da panel linki
 // gösterilmez, sadece çıkış).
 const LANDING_ORDER: Resource[] = [
-  "orders", "appointments", "calendar", "storage", "products", "reports", "kasa", "expenses", "services", "customers", "suppliers", "shared_stock", "quotes",
+  "orders", "appointments", "calendar", "storage", "products", "reports", "kasa", "expenses", "services", "customers", "suppliers", "shared_stock", "quotes", "invoices",
 ];
 
 export function getDefaultAdminPath(user: PermissionUser): string | null {
@@ -113,7 +121,13 @@ export function getDefaultAdminPath(user: PermissionUser): string | null {
   if (user.role === "super_admin") return "/super-admin";
   if (user.role === "admin") return "/admin/orders";
   for (const resource of LANDING_ORDER) {
-    if (hasPermission(user, `${resource}.view`)) return `/admin/${resource}`;
+    if (!hasPermission(user, `${resource}.view`)) continue;
+    // Yol, kaynak adından değil sayfa tablosundan: kaynak adı her zaman URL
+    // değil (calendar → /admin/takvim, shared_stock → /admin/shared-stock).
+    // Önceden `/admin/${resource}` üretiliyordu,
+    // bu kaynaklarda personel olmayan bir sayfaya düşüyordu.
+    const page = PAGE_RESOURCE.find((r) => r.resource === resource);
+    if (page) return page.prefix;
   }
   return null;
 }

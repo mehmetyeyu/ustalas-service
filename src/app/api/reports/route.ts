@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { canSeeSalaries, maskExpenseRow } from "@/lib/salaryPrivacy";
+import { personnelExpenseKindsSql } from "@/lib/employeesServer";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+
+// Personel gideri kuralı: src/lib/employeesServer.ts personnelExpenseKindsSql
+// ($3 = tenant_id, aşağıdaki sorgularda aynı sıra).
+const PERSONNEL_EXPENSE_KINDS = personnelExpenseKindsSql("$3");
 
 export async function GET(request: NextRequest) {
   const user = await getAuthUser();
@@ -119,12 +125,19 @@ export async function GET(request: NextRequest) {
          GROUP BY date`,
         [startDate, endDate, user.tenantId]
       ),
-      // Masraflar (kira, elektrik, personel vb.) — sipariş/hizmetlerden bağımsız,
-      // Kâr hesabından günlük bazda düşülür (bkz. dailyData birleştirmesi altta).
+      // Masraflar (kira, elektrik vb.) + Çalışanlar'daki personel gideri —
+      // sipariş/hizmetlerden bağımsız, Kâr hesabından günlük bazda düşülür
+      // (bkz. dailyData birleştirmesi altta). Personel ayrıca da döner.
       pool.query(
-        `SELECT expense_date::text AS date, SUM(amount)::float AS masraf
-         FROM expenses
-         WHERE expense_date >= $1 AND expense_date < $2 AND tenant_id = $3
+        `SELECT date, SUM(masraf)::float AS masraf, SUM(personel)::float AS personel FROM (
+           SELECT expense_date::text AS date, amount AS masraf, 0 AS personel
+           FROM expenses
+           WHERE expense_date >= $1 AND expense_date < $2 AND tenant_id = $3
+           UNION ALL
+           SELECT entry_date::text, 0, amount
+           FROM employee_entries
+           WHERE entry_date >= $1 AND entry_date < $2 AND tenant_id = $3 AND kind = ANY(${PERSONNEL_EXPENSE_KINDS})
+         ) x
          GROUP BY date`,
         [expenseStart, expenseEnd, user.tenantId]
       ),
@@ -214,8 +227,11 @@ export async function GET(request: NextRequest) {
                (SELECT COALESCE(SUM(os.cost_price), 0) FROM order_services os
                 JOIN orders o ON os.order_id = o.id
                 WHERE o.created_at >= $1 AND o.created_at < $2 AND o.tenant_id = $3)::float AS maliyet,
-               (SELECT COALESCE(SUM(amount), 0) FROM expenses
-                WHERE expense_date >= $4::date AND expense_date < $5::date AND tenant_id = $3)::float AS masraf`,
+               ((SELECT COALESCE(SUM(amount), 0) FROM expenses
+                 WHERE expense_date >= $4::date AND expense_date < $5::date AND tenant_id = $3)
+                + (SELECT COALESCE(SUM(amount), 0) FROM employee_entries
+                   WHERE entry_date >= $4::date AND entry_date < $5::date AND tenant_id = $3
+                     AND kind = ANY(${PERSONNEL_EXPENSE_KINDS})))::float AS masraf`,
             [periodStart, periodEnd, user.tenantId, periodFromRaw, periodExpenseEnd]
           )
         : Promise.resolve(null),
@@ -229,9 +245,11 @@ export async function GET(request: NextRequest) {
     const maliyetByDate = new Map(
       dailyMaliyetResult.rows.map((r: { date: string; maliyet: number }) => [r.date, r.maliyet])
     );
+    // masraf personeli de içerir (Kâr doğru çıksın); personel payı ayrıca.
     const masrafByDate = new Map(
-      dailyExpenseResult.rows.map((r: { date: string; masraf: number }) => [r.date, r.masraf])
+      dailyExpenseResult.rows.map((r: { date: string; masraf: number; personel: number }) => [r.date, r.masraf + r.personel])
     );
+    const totalPersonnel = dailyExpenseResult.rows.reduce((sum: number, r: { personel: number }) => sum + r.personel, 0);
     const allDates = new Set([
       ...dailyCiroResult.rows.map((r: { date: string }) => r.date),
       ...Array.from(masrafByDate.keys()),
@@ -256,9 +274,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       dailyData,
       serviceStats: serviceStatsResult.rows,
-      summary: { ...summaryResult.rows[0], total_revenue: totalRevenue, total_expenses: totalExpenses },
+      // Maaş gizliliği (src/lib/salaryPrivacy.ts): personel toplam masrafı aynı
+      // görür ama içindeki personel payını görmez.
+      summary: {
+        ...summaryResult.rows[0], total_revenue: totalRevenue, total_expenses: totalExpenses,
+        ...(canSeeSalaries(user) ? { total_personnel: totalPersonnel } : {}),
+      },
       paymentBreakdown: paymentBreakdownResult.rows,
-      unaddedRecurring: unaddedRecurringResult.rows,
+      unaddedRecurring: canSeeSalaries(user) ? unaddedRecurringResult.rows : unaddedRecurringResult.rows.map(maskExpenseRow),
       periodSummary: periodSummaryRow
         ? { ciro: periodSummaryRow.ciro, maliyet: periodSummaryRow.maliyet, masraf: periodSummaryRow.masraf }
         : null,

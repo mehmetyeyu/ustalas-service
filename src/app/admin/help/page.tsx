@@ -64,6 +64,7 @@ const TOC: { group: string; items: { href: string; label: string; addon?: "einvo
     items: [
       { href: "#hizmetler", label: "Hizmetler & Fiyatlar" },
       { href: "#masraflar", label: "Masraflar" },
+      { href: "#calisanlar", label: "Çalışanlar" },
       { href: "#kasa", label: "Kasa" },
       { href: "#raporlar", label: "Raporlar" },
       { href: "#efatura", label: "e-Fatura / e-Arşiv", addon: "einvoice" },
@@ -383,6 +384,20 @@ export default function HelpPage() {
               <li>Sipariş ekranındaki gibi tek formda birden fazla masraf satırı girilip birlikte kaydedilir.</li>
               <li><b>Sabit Giderler</b> — kira gibi her ay tekrar eden giderler için ayrı bir şablon listesi; &quot;Sabit Giderleri Ekle&quot; o ay için henüz girilmemiş şablonları forma hazır satır olarak doldurur, siz onaylayıp kaydedersiniz.</li>
               <li>Ay/yıl seçiciyle geçmiş aylar görüntülenir, ödeme şekline göre kırılım gösterilir.</li>
+            </List>
+          </Section>
+
+          <Section id="calisanlar" title="Çalışanlar" path="Çalışanlar" role="admin" lede="Çalışanlarınızın maaş, prim, ödeme ve avans takibi. Her çalışanın bir hesabı vardır: maaş ve prim borç yazar, ödeme bu borcu kapatır, fazla ödenen avans olarak kalır ve sonraki maaştan düşer.">
+            <List>
+              <li><b>Yeni Çalışan</b> — yalnızca ad soyad zorunlu. TC kimlik no ve IBAN girilirse doğruluğu kontrol edilir; IBAN detayda kopyalanabilir.</li>
+              <li><b>Sabit maaş</b> — çalışanın kaydına aylık sabit maaş ve ödeme günü girilir. Listedeki <b>Bu Ayın Maaşlarını Ekle</b> o ayın maaşlarını tek seferde yazar: önce liste açılır, tutarları değiştirebilir (eksik gün, kesinti) ya da birini çıkarabilirsiniz. Aynı ay iki kez eklenemez. Maaş ayın son günü hak edilmiş, sonraki ayın ödeme gününde ödenecek sayılır.</li>
+              <li><b>Maaş / Prim Ekle</b> — sabit olmayan maaş ya da prim elle girilir: hakediş tarihi ve ödeneceği tarih seçilir.</li>
+              <li><b>Ödeme / Avans Ver</b> — ödeme şekli ve kasa seçilir; Kasa ekranına &quot;Personel Ödemesi&quot; olarak düşer. Borçtan fazla ödenirse fazlası avans olarak görünür.</li>
+              <li>Ödemeler en eski maaş/primden başlayarak düşülür. Vadesi geçmiş kalan <b>Gecikmiş</b>, gelmemiş kalan <b>Ödenecek</b> olarak gösterilir.</li>
+              <li>Hatalı bir kayıt Hareketler sekmesinden silinip yeniden girilir. Kayıtları olan çalışan silinmez; ayrılan çalışan <b>Arşivle</b>nir (bakiyesi kapanmamışsa uyarı çıkar). Arşivdekiler listesinden sonradan ödeme girilebilir.</li>
+              <li>Raporlar&apos;da personel gideri masrafa eklenir. Genel Ayarlar&apos;daki <b>Maaşı Hakediş Tarihinde Gider Say</b> açıksa (varsayılan) maaş hak edildiği ayın gideri, kapalıysa ödeme yapıldığı günün gideri sayılır.</li>
+              <li>Maaşı Çalışanlar&apos;dan giriyorsanız Masraflar&apos;a ayrıca yazmayın; raporda iki kez gider sayılır. Masraflar&apos;da maaş kategorisiyle kayıt girilince uyarı gösterilir.</li>
+              <li>Çalışanlar yalnızca Yönetici&apos;ye açıktır; personele verilemez. Personel Kasa, Masraflar ve Raporlar&apos;da maaş ödemelerini ve maaş masraflarını kişi adı olmadan &quot;Personel gideri / Personel ödemesi&quot; olarak görür; tutarlar aynıdır, bu satırları değiştiremez.</li>
             </List>
           </Section>
 

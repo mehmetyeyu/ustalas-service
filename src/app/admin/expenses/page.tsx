@@ -21,6 +21,9 @@ interface Expense {
   payment_type: string | null;
   recurring_expense_id: number | null;
   kasa_id: number | null;
+  // Maaş gizliliği: personelde maaş kategorisindeki satır maskeli gelir
+  // (src/lib/salaryPrivacy.ts) — düzenlenemez/silinemez.
+  masked?: true;
 }
 
 interface ExpenseRow {
@@ -41,6 +44,7 @@ interface RecurringExpense {
   payment_type: string | null;
   is_active: boolean;
   kasa_id: number | null;
+  masked?: true;
 }
 
 const now = new Date();
@@ -151,7 +155,8 @@ export default function ExpensesPage() {
   // içeriğini belirler. items zaten seçili ay için yüklü olduğundan (bkz.
   // fetchExpenses), ekstra bir sorguya gerek yok.
   const addedRecurringIds = new Set(items.map((e) => e.recurring_expense_id).filter((id): id is number => id != null));
-  const unaddedRecurringTemplates = recurringTemplates.filter((t) => t.is_active && !addedRecurringIds.has(t.id));
+  // Maskeli (maaş) şablonları personel ekleyemez — yönetici ekler.
+  const unaddedRecurringTemplates = recurringTemplates.filter((t) => t.is_active && !t.masked && !addedRecurringIds.has(t.id));
 
   // Kategori önerileri: bir oto/lastik servisinde sık görülen kalemlerin sabit
   // listesi (bkz. src/lib/expenseCategories.ts) + bugüne kadar fiilen
@@ -236,6 +241,12 @@ export default function ExpensesPage() {
       if (!res.ok) {
         const data = await res.json().catch(() => null);
         throw new Error(data?.error || "Kayıt başarısız.");
+      }
+      // Firmada çalışan varken maaş kategorisiyle masraf girildi — Çalışanlar'a
+      // da yazılırsa raporda iki kez gider sayılır (bkz. POST /api/expenses).
+      const saved = await res.json().catch(() => null);
+      if (Array.isArray(saved?.salary_warning) && saved.salary_warning.length > 0) {
+        toast.warning(`"${saved.salary_warning.join(", ")}" kaydedildi. Maaşları Çalışanlar'dan giriyorsanız Masraflar'a ayrıca yazmayın; raporda iki kez gider sayılır.`);
       }
       setShowAddForm(false);
       setUsedCategories((prev) => Array.from(new Set([...prev, ...items.map((i) => i.category)])));
@@ -476,7 +487,7 @@ export default function ExpensesPage() {
                     <td className="px-4 py-3 text-right text-gray-800 font-medium whitespace-nowrap">{formatCurrency(exp.amount)}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-0.5 sm:gap-3 whitespace-nowrap">
-                        {canEdit && (
+                        {canEdit && !exp.masked && (
                         <button
                           onClick={() => openEdit(exp)}
                           title="Düzenle"
@@ -490,7 +501,7 @@ export default function ExpensesPage() {
                           <span className="hidden sm:inline">Düzenle</span>
                         </button>
                         )}
-                        {canDelete && (
+                        {canDelete && !exp.masked && (
                         <button
                           onClick={() => handleDelete(exp.id)}
                           title="Sil"
@@ -840,13 +851,13 @@ export default function ExpensesPage() {
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0 text-xs">
-                        {canEdit && (
+                        {canEdit && !t.masked && (
                           <button onClick={() => handleToggleRecurringActive(t)} className="text-gray-500 hover:text-gray-700 font-medium">
                             {t.is_active ? "Pasif Yap" : "Aktifleştir"}
                           </button>
                         )}
-                        {canEdit && <button onClick={() => openRecEdit(t)} className="text-blue-600 hover:text-blue-800 font-medium">Düzenle</button>}
-                        {canDelete && <button onClick={() => handleDeleteRecurring(t.id)} className="text-red-500 hover:text-red-700 font-medium">Sil</button>}
+                        {canEdit && !t.masked && <button onClick={() => openRecEdit(t)} className="text-blue-600 hover:text-blue-800 font-medium">Düzenle</button>}
+                        {canDelete && !t.masked && <button onClick={() => handleDeleteRecurring(t.id)} className="text-red-500 hover:text-red-700 font-medium">Sil</button>}
                       </div>
                     </div>
                   ))}

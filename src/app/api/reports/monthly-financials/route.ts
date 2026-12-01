@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { personnelExpenseKindsSql } from "@/lib/employeesServer";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
@@ -51,9 +52,17 @@ export async function GET(request: NextRequest) {
          GROUP BY 1`,
         [user.tenantId, yearStart, yearEnd]
       ),
+      // Masraf + Çalışanlar'daki personel gideri — Raporlar sayfasıyla aynı
+      // kural (personnelExpenseKindsSql), iki rapor aynı ayı farklı göstermesin.
       pool.query<{ month: number; masraf: number }>(
-        `SELECT EXTRACT(MONTH FROM expense_date)::int AS month, SUM(amount)::float AS masraf
-         FROM expenses WHERE tenant_id = $1 AND expense_date >= $2::date AND expense_date < $3::date
+        `SELECT month, SUM(amount)::float AS masraf FROM (
+           SELECT EXTRACT(MONTH FROM expense_date)::int AS month, amount
+           FROM expenses WHERE tenant_id = $1 AND expense_date >= $2::date AND expense_date < $3::date
+           UNION ALL
+           SELECT EXTRACT(MONTH FROM entry_date)::int, amount
+           FROM employee_entries WHERE tenant_id = $1 AND entry_date >= $2::date AND entry_date < $3::date
+             AND kind = ANY(${personnelExpenseKindsSql("$1")})
+         ) x
          GROUP BY 1`,
         [user.tenantId, `${year}-01-01`, `${year + 1}-01-01`]
       ),

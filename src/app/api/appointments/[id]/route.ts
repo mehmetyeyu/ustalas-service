@@ -9,6 +9,8 @@ const APPROVAL_STATUSES = new Set(["ONAYLANDI", "REDDEDILDI", "GELMEDI", "IPTAL"
 
 // status değişimi (onayla/reddet/gelmedi/iptal) appointments.approve ister;
 // diğer alanların (saat/hizmet/plaka/not) düzenlenmesi appointments.edit —
+// bu izin 2026-12-01'de personel izinlerinden kaldırıldı (hiçbir ekran
+// kullanmıyordu), yani alan düzenleme fiilen yalnızca Yönetici'ye açık —
 // bkz. src/app/api/orders/[id]/route.ts'teki PATCH(onayla)/PUT(düzenle)
 // ayrımıyla aynı mantık, tek bir PATCH'te birleştirildi (randevunun
 // düzenlenebilir yüzeyi siparişe göre çok daha küçük).

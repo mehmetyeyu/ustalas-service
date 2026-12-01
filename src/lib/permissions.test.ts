@@ -80,6 +80,27 @@ describe("getDefaultAdminPath", () => {
     expect(getDefaultAdminPath({ role: "staff", permissions: ["appointments.view"] })).toBe("/admin/appointments");
   });
 
+  it.each([
+    ["calendar.view", "/admin/takvim"],
+    ["shared_stock.view", "/admin/shared-stock"],
+    ["invoices.view", "/admin/invoices"],
+  ])("staff yalnızca %s ile gerçek sayfa yoluna gider", (perm, path) => {
+    expect(getDefaultAdminPath({ role: "staff", permissions: [perm] })).toBe(path);
+  });
+
+  it("Randevu ekle/düzenle izni yok (widget + Takvim)", () => {
+    expect(isValidPermissionKey("appointments.create")).toBe(false);
+    expect(isValidPermissionKey("appointments.edit")).toBe(false);
+    expect(isValidPermissionKey("appointments.approve")).toBe(true);
+    expect(isValidPermissionKey("calendar.create")).toBe(true);
+  });
+
+  it("Çalışanlar personele verilemez (yalnızca Yönetici)", () => {
+    expect(isValidPermissionKey("employees.view")).toBe(false);
+    expect(canAccessPath({ role: "staff", permissions: ["employees.view"] }, "/admin/calisanlar")).toBe(false);
+    expect(canAccessPath({ role: "admin" }, "/admin/calisanlar/5")).toBe(true);
+  });
+
   it("staff, sadece sipariş oluşturma izniyle (sayfa izni yok) null döner", () => {
     expect(getDefaultAdminPath({ role: "staff", permissions: [] })).toBe(null);
   });

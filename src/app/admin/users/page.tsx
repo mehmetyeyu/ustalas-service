@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatDate } from "@/lib/format";
-import { ADDON_RESOURCES, RESOURCE_ACTIONS, type Resource } from "@/lib/permissions";
+import { ADDON_RESOURCES, RESOURCE_ACTIONS, isValidPermissionKey, type Resource } from "@/lib/permissions";
 import { useToast } from "@/components/ToastProvider";
 import { useConfirm } from "@/components/ConfirmProvider";
 import { useAuth } from "../AuthContext";
@@ -322,7 +322,9 @@ export default function UsersPage() {
 
   function openPerm(u: User) {
     setPermTarget(u);
-    setPermValue(u.permissions ?? []);
+    // Artık tanımlı olmayan eski izinler (ör. kaldırılan appointments.create)
+    // geri gönderilip "Geçersiz izin" hatasına yol açmasın.
+    setPermValue((u.permissions ?? []).filter(isValidPermissionKey));
   }
 
   async function handleSavePermissions() {

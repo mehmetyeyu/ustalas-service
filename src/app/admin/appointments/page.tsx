@@ -57,6 +57,7 @@ export default function AppointmentsPage() {
   const canSeeVehicle = usePermission("orders.view");
   const canApprove = usePermission("appointments.approve");
   const canDelete = usePermission("appointments.delete");
+  const canConvert = usePermission("orders.edit");
   const { user } = useAuth();
 
   const [items, setItems] = useState<Appointment[]>([]);
@@ -255,6 +256,9 @@ export default function AppointmentsPage() {
                           )}
                           {canApprove && a.status === "ONAYLANDI" && (
                             <>
+                              {/* Dönüştürme sipariş oluşturur — sunucu ayrıca
+                                  orders.edit ister (bkz. /api/appointments/[id]/convert). */}
+                              {canConvert && (
                               <button
                                 disabled={busy}
                                 onClick={() => openConvert(a.id)}
@@ -262,6 +266,7 @@ export default function AppointmentsPage() {
                               >
                                 Siparişe Dönüştür
                               </button>
+                              )}
                               <button
                                 disabled={busy}
                                 onClick={() => setStatus(a.id, "GELMEDI")}

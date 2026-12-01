@@ -32,6 +32,10 @@ export const TENANT_ID_TABLES_IN_DELETE_ORDER = [
   "appointments",
   "customer_ledger_entries",
   "cash_ledger_entries",
+  // Çalışanlar: employee_entries kasalar'a ve employees'e bağlı — ikisinden önce;
+  // employees.user_id → users (SET NULL).
+  "employee_entries",
+  "employees",
   "expenses",
   "recurring_expenses",
   // quotes, quote_lines'ı CASCADE ile götürür; quote_lines.service_id

@@ -105,6 +105,8 @@ export async function GET(request: NextRequest) {
 // akışın aksine (bkz. /api/public/randevu/[slug]) burada kapasite/yarış-
 // durumu kontrolü yapılmıyor — personel bilerek kapasiteyi aşan bir randevu
 // girmek isteyebilir (ör. acil durum), bu yüzden engellenmiyor.
+// appointments.create 2026-12-01'de personel izinlerinden kaldırıldı (ekran
+// yok; elle kayıt Takvim'de) — bu uç fiilen yalnızca Yönetici'ye açık.
 export async function POST(request: NextRequest) {
   const user = await getAuthUser();
   if (!user) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { canSeeSalaries, maskExpenseRow } from "@/lib/salaryPrivacy";
 import { resolveKasaId, InvalidKasaError } from "@/lib/kasalar";
 
 export async function GET() {
@@ -17,7 +18,8 @@ export async function GET() {
        ORDER BY is_active DESC, category`,
       [user.tenantId]
     );
-    return NextResponse.json(result.rows);
+    // Maaş gizliliği (src/lib/salaryPrivacy.ts).
+    return NextResponse.json(canSeeSalaries(user) ? result.rows : result.rows.map(maskExpenseRow));
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Sunucu hatası." }, { status: 500 });

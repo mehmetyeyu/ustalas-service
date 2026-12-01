@@ -1,4 +1,5 @@
 import { hasPermission, type PermissionUser } from "./permissions";
+import { isEmployeesEnabled } from "./modules";
 
 // Panel menüsü — hem panel layout'u (src/app/admin/layout.tsx) hem panelin
 // dışındaki sipariş formu ("/", yeni görünümde aynı sol menüyle açılır, bkz.
@@ -14,6 +15,9 @@ export const NAV_ITEMS = [
   { href: "/admin/reports", label: "Raporlar", resource: "reports" },
   { href: "/admin/kasa", label: "Kasa", resource: "kasa" },
   { href: "/admin/expenses", label: "Masraflar", resource: "expenses" },
+  // Yalnızca Yönetici (maaş bilgisi hassas) ve kapatılabilir modül
+  // (src/lib/modules.ts) — personelde ve kapalıyken menüde görünmez.
+  { href: "/admin/calisanlar", label: "Çalışanlar", resource: "employees", module: "employees", adminOnly: true, isNew: true },
   { href: "/admin/services", label: "Hizmetler", resource: "services" },
   { href: "/admin/customers", label: "Müşteriler", resource: "customers" },
   { href: "/admin/suppliers", label: "Tedarikçiler", resource: "suppliers" },
@@ -58,10 +62,12 @@ export function visibleAdminNav(
 ): { navItems: readonly NavItem[]; settingsItems: readonly NavItem[] } {
   // Ek özellik menüleri yüklenirken de gizli — kapalı firmada bir an bile
   // görünmesin.
-  const addonOk = (item: (typeof NAV_ITEMS)[number]) => !("addon" in item) || (!loading && !!user?.addons?.includes(item.addon));
+  const addonOk = (item: (typeof NAV_ITEMS)[number]) =>
+    (!("addon" in item) || (!loading && !!user?.addons?.includes(item.addon))) &&
+    (!("module" in item) || isEmployeesEnabled({ addons: user?.addons }));
   const navItems: readonly NavItem[] = (loading || user?.role === "admin"
     ? NAV_ITEMS
-    : NAV_ITEMS.filter((item) => user && hasPermission(user, `${item.resource}.view`))).filter(addonOk);
+    : NAV_ITEMS.filter((item) => user && !("adminOnly" in item) && hasPermission(user, `${item.resource}.view`))).filter(addonOk);
   const settingsItems = (loading || user?.role === "admin"
     ? SETTINGS_ITEMS
     : SETTINGS_ITEMS.filter((item) => !item.adminOnly)

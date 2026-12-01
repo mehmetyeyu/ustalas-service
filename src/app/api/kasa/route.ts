@@ -2,19 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { canSeeSalaries, maskKasaEntry } from "@/lib/salaryPrivacy";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
 
 // Kasa (fiziksel nakit kasa) — tüm nakit hareketlerini tek kronolojik
-// listede, canlı bir bakiye sütunuyla gösterir. Beş kaynak UNION ALL ile
+// listede, canlı bir bakiye sütunuyla gösterir. Altı kaynak UNION ALL ile
 // birleştirilir: nakit sipariş tahsilatları (order_payments + order_services
 // fallback — src/app/api/reports/route.ts'teki cashRegisterResult ile
 // BİREBİR aynı kaynak/filtre), Cari'den nakit tahsilat (bkz.
 // src/lib/customerLedger.ts), nakit masraflar, ve serbest manuel hareketler
 // (cash_ledger_entries — hiçbir siparişe/masrafa bağlı olmayan, ör. "Yavuz
-// Abiye Gönderildi", ya da Kasalar Arası Transfer bacakları). Bakiye her
+// Abiye Gönderildi", ya da Kasalar Arası Transfer bacakları) ve çalışana
+// yapılan ödemeler (employee_entries ODEME). Bakiye her
 // zaman canlı SUM()'dır, cache kolonu yok.
 //
 // payment_type = 'Nakit' OLMASA bile kasa_id dolu olan satırlar da dahil
@@ -139,6 +141,21 @@ export async function GET(request: NextRequest) {
 
         UNION ALL
 
+        -- Çalışana yapılan ödeme / avans (bkz. src/app/api/employees) — kasadan
+        -- çıkış. Maaş/prim tahakkuku kasaya dokunmaz, yalnızca ödeme.
+        SELECT
+          'PERSONEL', 6, ee.id,
+          ee.employee_id, -1, ee.amount::float,
+          ee.entry_date, ee.created_at,
+          em.name,
+          COALESCE(ee.description, 'Personel ödemesi'),
+          ee.kasa_id, NULL
+        FROM employee_entries ee
+        JOIN employees em ON em.id = ee.employee_id AND em.tenant_id = ee.tenant_id
+        WHERE ee.kind = 'ODEME' AND (ee.payment_type = 'Nakit' OR ee.kasa_id IS NOT NULL) AND ee.tenant_id = $1
+
+        UNION ALL
+
         SELECT
           'MANUEL', 5, m.id,
           m.id, m.direction, m.amount::float,
@@ -230,7 +247,11 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       balance: mainResult.rows[0].balance,
-      entries: mainResult.rows[0].entries,
+      // Maaş gizliliği: personel, personel ödemelerini ve maaş masraflarını
+      // kişisiz görür (tutar aynı, bakiye tutar) — src/lib/salaryPrivacy.ts.
+      entries: canSeeSalaries(user)
+        ? mainResult.rows[0].entries
+        : ((mainResult.rows[0].entries ?? []) as Parameters<typeof maskKasaEntry>[0][]).map(maskKasaEntry),
       total: mainResult.rows[0].total,
       hasUnassigned: unassignedResult.rows[0].has_unassigned,
     });

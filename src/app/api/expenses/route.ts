@@ -3,6 +3,8 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { createKasaResolver, InvalidKasaError } from "@/lib/kasalar";
+import { isSalaryExpenseCategory } from "@/lib/employees";
+import { canSeeSalaries, maskExpenseRow } from "@/lib/salaryPrivacy";
 
 export async function GET(request: NextRequest) {
   const user = await getAuthUser();
@@ -30,7 +32,9 @@ export async function GET(request: NextRequest) {
       [user.tenantId, startDate, endDate]
     );
     const total = result.rows.reduce((sum, r) => sum + Number(r.amount || 0), 0);
-    return NextResponse.json({ items: result.rows, total });
+    // Maaş gizliliği (src/lib/salaryPrivacy.ts): personel, maaş kategorisindeki
+    // masrafları kişisiz görür; tutar ve toplam aynı.
+    return NextResponse.json({ items: canSeeSalaries(user) ? result.rows : result.rows.map(maskExpenseRow), total });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Sunucu hatası." }, { status: 500 });
@@ -125,7 +129,16 @@ export async function POST(request: NextRequest) {
         ids.push(result.rows[0].id);
       }
       await client.query("COMMIT");
-      return NextResponse.json({ ids }, { status: 201 });
+      // Çift sayım uyarısı (bkz. docs/calisanlar-tasarim.md §3.1): firmada aktif
+      // çalışan varken maaş kategorisiyle masraf girildiyse kayıt yapılır ama
+      // ekran "maaşı Çalışanlar'dan girin" uyarısı gösterir.
+      const salaryCategories = Array.from(new Set((items as ExpenseInput[]).map((e) => String(e.category).trim()).filter(isSalaryExpenseCategory)));
+      let salaryWarning: string[] | undefined;
+      if (salaryCategories.length > 0) {
+        const active = await pool.query("SELECT 1 FROM employees WHERE tenant_id = $1 AND archived_at IS NULL LIMIT 1", [user.tenantId]);
+        if (active.rowCount) salaryWarning = salaryCategories;
+      }
+      return NextResponse.json({ ids, salary_warning: salaryWarning }, { status: 201 });
     } catch (err) {
       await client.query("ROLLBACK");
       if (err instanceof InvalidKasaError) return NextResponse.json({ error: err.message }, { status: 400 });

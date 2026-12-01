@@ -368,6 +368,12 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
 -- değiştirmez, geriye dönük tam uyumlu.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions TEXT[] NOT NULL DEFAULT '{}';
 
+-- 2026-12-01: appointments.create/edit kaldırıldı (hiçbir ekran kullanmıyordu,
+-- randevular widget'tan gelir, elle kayıt Takvim'de). Kayıtlı eski anahtarlar
+-- temizlenir; idempotent (eşleşen satır kalmayınca hiçbir şey yapmaz).
+UPDATE users SET permissions = array_remove(array_remove(permissions, 'appointments.create'), 'appointments.edit')
+WHERE permissions && ARRAY['appointments.create', 'appointments.edit']::text[];
+
 -- Ana admin: tek, sabit bir hesap — rolü/aktifliği/şifresi/kullanıcı adı
 -- başka HİÇBİR admin tarafından değiştirilemez veya silinemez (bkz.
 -- PATCH/DELETE /api/users/:id). Son-admin korumasından farklı: admin sayısı
@@ -2130,3 +2136,76 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS password_reset_tokens_user ON password_reset_tokens(user_id);
+
+-- Çalışanlar (2026-11-30, bkz. docs/calisanlar-tasarim.md). Çalışana bağlı bir
+-- defter: maaş/prim borç yazar (+1), ödeme bakiyeyi kapatır (-1), fazla ödeme
+-- avans olarak kalır. Müşteri cari defteriyle (customer_ledger_entries) aynı desen.
+CREATE TABLE IF NOT EXISTS employees (
+  id                  SERIAL PRIMARY KEY,
+  tenant_id           INT NOT NULL REFERENCES tenants(id),
+  name                VARCHAR(150) NOT NULL,
+  phone               VARCHAR(20),
+  email               VARCHAR(254),
+  tckn                VARCHAR(11),
+  iban                VARCHAR(34),
+  start_date          DATE,
+  end_date            DATE,
+  -- Sabit maaş: "Bu Ayın Maaşlarını Ekle" bu tutarı önerir. NULL = sabit maaş yok.
+  monthly_salary      DECIMAL(12,2) CHECK (monthly_salary IS NULL OR monthly_salary > 0),
+  -- Maaşın ödendiği gün (vade); ayda o gün yoksa ayın son günü.
+  salary_due_day      SMALLINT NOT NULL DEFAULT 5 CHECK (salary_due_day BETWEEN 1 AND 31),
+  user_id             INT REFERENCES users(id) ON DELETE SET NULL,
+  note                TEXT,
+  archived_at         TIMESTAMPTZ,
+  parasut_employee_id VARCHAR(30),
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS employees_id_tenant_unique ON employees(id, tenant_id);
+CREATE INDEX IF NOT EXISTS employees_tenant_idx ON employees(tenant_id) WHERE archived_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS employee_entries (
+  id           SERIAL PRIMARY KEY,
+  tenant_id    INT NOT NULL REFERENCES tenants(id),
+  employee_id  INT NOT NULL,
+  kind         VARCHAR(10) NOT NULL CHECK (kind IN ('MAAS', 'PRIM', 'ODEME')),
+  direction    SMALLINT NOT NULL CHECK (direction IN (1, -1)),
+  amount       DECIMAL(12,2) NOT NULL CHECK (amount > 0),
+  -- Maaş/primde hakediş tarihi, ödemede ödeme tarihi.
+  entry_date   DATE NOT NULL,
+  -- Yalnızca maaş/primde: ödeneceği tarih (gecikmiş/ödenecek ayrımı).
+  due_date     DATE,
+  description  TEXT,
+  -- Yalnızca ödemede: ödeme tipi zorunlu; kasa Masraflar ile aynı yoldan
+  -- çözülür (src/lib/kasalar.ts resolveKasaId).
+  payment_type TEXT,
+  kasa_id      INT,
+  -- Yalnızca "Bu Ayın Maaşlarını Ekle" ile üretilen maaşta YYYY-MM — aynı ay
+  -- iki kez üretilmesin.
+  period       CHAR(7),
+  parasut_id   VARCHAR(30),
+  created_by   INT REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK ((kind = 'ODEME') = (direction = -1)),
+  CHECK (kind = 'ODEME' OR (payment_type IS NULL AND kasa_id IS NULL)),
+  CHECK (kind <> 'ODEME' OR (payment_type IS NOT NULL AND due_date IS NULL AND period IS NULL))
+);
+DO $$ BEGIN
+  ALTER TABLE employee_entries ADD CONSTRAINT employee_entries_employee_tenant_fk
+    FOREIGN KEY (employee_id, tenant_id) REFERENCES employees(id, tenant_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN
+  ALTER TABLE employee_entries ADD CONSTRAINT employee_entries_kasa_tenant_fk
+    FOREIGN KEY (kasa_id, tenant_id) REFERENCES kasalar(id, tenant_id);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+CREATE INDEX IF NOT EXISTS employee_entries_employee_idx ON employee_entries(employee_id, entry_date, id);
+CREATE INDEX IF NOT EXISTS employee_entries_tenant_date_idx ON employee_entries(tenant_id, entry_date);
+CREATE UNIQUE INDEX IF NOT EXISTS employee_entries_period_unique ON employee_entries(employee_id, period) WHERE period IS NOT NULL;
+
+-- Personel gideri raporda ne zaman sayılır (bkz. docs/calisanlar-tasarim.md §3.1):
+-- 'accrual' = maaş/prim hakediş tarihinde (varsayılan), 'payment' = ödeme günü.
+ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS salary_expense_basis VARCHAR(10) NOT NULL DEFAULT 'accrual';
+DO $$ BEGIN
+  ALTER TABLE app_settings ADD CONSTRAINT app_settings_salary_expense_basis_check
+    CHECK (salary_expense_basis IN ('accrual', 'payment'));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;

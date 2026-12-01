@@ -36,6 +36,8 @@ interface Summary {
   total_orders: number;
   total_revenue: number;
   total_expenses: number;
+  // Toplam Masraf'ın içindeki Çalışanlar payı (bkz. /api/reports).
+  total_personnel?: number;
   completed: number;
   pending: number;
 }
@@ -672,6 +674,9 @@ export default function ReportsPage() {
                 <p className="text-xl sm:text-2xl font-bold text-red-500 truncate">
                   {formatCurrency(Number(s.total_expenses || 0))}
                 </p>
+                {Number(s.total_personnel || 0) > 0 && (
+                  <p className="mt-0.5 text-xs text-gray-500 truncate">Personel dahil: {formatCurrency(Number(s.total_personnel))}</p>
+                )}
               </div>
             </div>
           )}

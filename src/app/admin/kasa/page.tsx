@@ -16,7 +16,7 @@ import { useDialog } from "@/lib/useDialog";
 import { StickyScrollX } from "@/components/StickyScrollX";
 
 interface KasaEntry {
-  entry_type: "SIPARIS" | "CARI_TAHSILAT" | "MASRAF" | "MANUEL";
+  entry_type: "SIPARIS" | "CARI_TAHSILAT" | "MASRAF" | "MANUEL" | "PERSONEL";
   source_id: number;
   ref_id: number | null;
   kasa_direction: 1 | -1;
@@ -43,6 +43,7 @@ const ENTRY_TYPE_LABELS: Record<KasaEntry["entry_type"], string> = {
   MASRAF: "Masraf",
   CARI_TAHSILAT: "Cari Tahsilatı",
   MANUEL: "Manuel Hareket",
+  PERSONEL: "Personel Ödemesi",
 };
 
 export default function KasaPage() {
@@ -51,6 +52,8 @@ export default function KasaPage() {
   const confirm = useConfirm();
   const allowed = useViewGuard("kasa");
   const canManage = usePermission("kasa.manage");
+  // Çalışanlar yalnızca Yönetici'ye açık — personel ödemesindeki ad bağlantısı da.
+  const canViewEmployees = useAuth().user?.role === "admin";
   const [entries, setEntries] = useState<KasaEntry[]>([]);
   const [balance, setBalance] = useState(0);
   const [total, setTotal] = useState(0);
@@ -582,6 +585,8 @@ export default function KasaPage() {
                         ? (e.kasa_direction === -1 ? `→ ${e.transfer_pair_kasa_name}` : `← ${e.transfer_pair_kasa_name}`)
                         : e.entry_type === "SIPARIS" && e.ref_id
                         ? <Link prefetch={false} href={`/admin/orders/${e.ref_id}`} className="text-blue-600 hover:text-blue-800">{e.related_account || `#${e.ref_id}`}</Link>
+                        : e.entry_type === "PERSONEL" && e.ref_id && canViewEmployees
+                        ? <Link prefetch={false} href={`/admin/calisanlar/${e.ref_id}`} className="text-blue-600 hover:text-blue-800">{e.related_account || "-"}</Link>
                         : (e.related_account || "-")}
                     </td>
                     <td className="px-4 py-3 text-gray-600">{e.description || "-"}</td>

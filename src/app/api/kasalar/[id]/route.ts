@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { parseDbId } from "@/lib/employees";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
@@ -47,6 +48,8 @@ export async function PATCH(
 
   try {
     const { id } = await params;
+    // Geçersiz/taşan id 404 — Postgres'e gitse 500 olurdu.
+    if (parseDbId(id) === null) return NextResponse.json({ error: "Kasa bulunamadı." }, { status: 404 });
     const { name, linked_payment_type, currency } = await request.json();
     if (!name || !String(name).trim()) {
       return NextResponse.json({ error: "Kasa adı zorunludur." }, { status: 400 });
@@ -113,6 +116,8 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    // Geçersiz/taşan id 404 — Postgres'e gitse 500 olurdu.
+    if (parseDbId(id) === null) return NextResponse.json({ error: "Kasa bulunamadı." }, { status: 404 });
     const result = await pool.query("DELETE FROM kasalar WHERE id = $1 AND tenant_id = $2", [id, user.tenantId]);
     if (result.rowCount === 0) {
       return NextResponse.json({ error: "Kasa bulunamadı." }, { status: 404 });

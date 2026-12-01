@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { canSeeSalaries } from "@/lib/salaryPrivacy";
+import { isSalaryExpenseCategory } from "@/lib/employees";
 
 // Yeni Masraf formundaki Kategori alanı için, o ayla sınırlı olmadan bugüne
 // kadar fiilen kullanılmış tüm kategorilerin dinamik listesi — DEFAULT_EXPENSE_CATEGORIES
@@ -16,7 +18,9 @@ export async function GET() {
       `SELECT DISTINCT category FROM expenses WHERE tenant_id = $1 ORDER BY category`,
       [user.tenantId]
     );
-    return NextResponse.json(result.rows.map((r) => r.category));
+    const categories: string[] = result.rows.map((r) => r.category);
+    // Maaş gizliliği: "Ali Maaş" gibi kategori adları personele önerilmez.
+    return NextResponse.json(canSeeSalaries(user) ? categories : categories.filter((c) => !isSalaryExpenseCategory(c)));
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Sunucu hatası." }, { status: 500 });

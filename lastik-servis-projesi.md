@@ -304,7 +304,7 @@ Stok durumundan bağımsız, geriye dönük tam hareket kaydı — iki tür sat�
 
 **Kötüye kullanıma karşı:** gizli honeypot alanı (`website` — botlar doldurur, gerçek kullanıcı görmez/dolduramaz), aynı telefon numarasından 5 dakikalık soğuma süresi, aynı IP'den saatlik en fazla 8 istek. Gerçek bir CAPTCHA (ör. Turnstile) yok — kötüye kullanım gerçekten görülürse eklenecek bir sonraki adım.
 
-**Onay akışı:** Genel Ayarlar'daki `booking_auto_approve` açıksa talep doğrudan `ONAYLANDI` statüsüyle kaydedilir, kapalıysa (önerilen varsayılan) `BEKLEMEDE` ile açılır ve `/admin/appointments` (Randevular) sayfasında personelin onayını bekler. Randevular sayfasında (`appointments` izin kaynağı — görüntüle/onayla/sil) statüye göre filtrelenebilir liste, "Onayla"/"Reddet" aksiyonları ve **"Siparişe Dönüştür"** (`POST /api/appointments/:id/convert`, `src/lib/appointments.ts`) vardır — onaylanmış bir randevuyu, Sipariş Oluşturma ekranındakiyle (Bölüm 1) aynı desende (tek satırlı, `BEKLEMEDE` statülü, hizmet fiyatıyla) bir siparişe çevirir; randevu bir hizmete bağlı değilse (personel elle, hizmet seçmeden oluşturmuşsa) genel bir "Randevu" hizmeti otomatik açılır. Bir randevu en fazla bir kez dönüştürülebilir.
+**Onay akışı:** Genel Ayarlar'daki `booking_auto_approve` açıksa talep doğrudan `ONAYLANDI` statüsüyle kaydedilir, kapalıysa (önerilen varsayılan) `BEKLEMEDE` ile açılır ve `/admin/appointments` (Randevular) sayfasında personelin onayını bekler. Randevular sayfasında (`appointments` izin kaynağı — görüntüle/onayla/sil) statüye göre filtrelenebilir liste, "Onayla"/"Reddet" aksiyonları ve **"Siparişe Dönüştür"** (`POST /api/appointments/:id/convert`, `src/lib/appointments.ts`) vardır — onaylanmış bir randevuyu, Sipariş Oluşturma ekranındakiyle (Bölüm 1) aynı desende (tek satırlı, `BEKLEMEDE` statülü, hizmet fiyatıyla) bir siparişe çevirir; randevu bir hizmete bağlı değilse (personel elle, hizmet seçmeden oluşturmuşsa) genel bir "Randevu" hizmeti otomatik açılır. Bir randevu en fazla bir kez dönüştürülebilir. Personel izinlerinde randevu için yalnızca görüntüle/onayla/sil vardır: randevular web sitesi widget'ından gelir, personelin telefonla aldığı kayıtlar Takvim'e (`calendar.*`) girilir. Hiçbir ekranın kullanmadığı "Randevu Ekle/Düzenle" izinleri 2026-12-01'de kaldırıldı (kayıtlı eski anahtarlar `schema.sql`'deki idempotent UPDATE ile temizlenir; `POST /api/appointments` ve PATCH alan düzenlemesi fiilen yalnızca Yönetici'ye açık).
 
 **Bildirimler:**
 - **Tarayıcı push bildirimi** — yeni bir randevu talebi geldiğinde firmanın admin kullanıcılarına Web Push (VAPID) ile bildirim gönderilir (`src/lib/push.ts`, `notifyTenantAdmins`); Randevu Ayarları sayfasındaki bir switch ile açılıp kapatılır. VAPID anahtarları tanımlı değilse (ortam değişkeni eksikse) randevu route'ları çökmez, bildirim sessizce atlanır.
@@ -681,6 +681,26 @@ Tam tasarım: [docs/e-fatura-tasarim.md](docs/e-fatura-tasarim.md); Paraşüt AP
 
 ---
 
+### 28. Çalışanlar (2026-11-30)
+
+Tasarım ve kararlar: [docs/calisanlar-tasarim.md](docs/calisanlar-tasarim.md). Paraşüt'ün Çalışanlar modeli (staging analizi) sadeleştirilerek alındı; Faz 2 (Paraşüt'e tek yönlü senkron) sonra.
+
+- **Model:** `employees` (ad zorunlu; telefon, e-posta, TCKN ve IBAN doluysa algoritmayla doğrulanır; işe giriş/çıkış, aylık sabit maaş, maaş ödeme günü, isteğe bağlı panel kullanıcısı, not, `archived_at`) ve `employee_entries` (çalışan defteri: `MAAS`/`PRIM` +1, `ODEME` -1; maaş/primde hakediş ve ödeneceği tarih, ödemede ödeme tipi + kasa). Müşteri cari defteriyle aynı desen. İş kuralları saf fonksiyonlar: `src/lib/employees.ts` (testli).
+- **Bakiye:** artı = Ödenecek, eksi = Avans. Ödemeler en eski maaş/primden FIFO düşülür (cari FIFO kuralı; borçtan önce verilen ödeme avans olarak bekler, sonraki maaşa düşer). Kalan kalemin vadesi geçmişse Gecikmiş.
+- **Sabit maaş:** "Bu Ayın Maaşlarını Ekle" (`/api/employees/payroll`) — sabit maaşı olan, arşivli olmayan, o ayda çalışmış (işe giriş/çıkış tarihine göre) herkes; tutarlar önizlemede düzenlenir. Hakediş ayın son günü, vade sonraki ayın ödeme günü (yoksa ayın son günü). `period` (YYYY-MM) benzersizliğiyle aynı ay iki kez eklenmez. Otomatik üretim yok.
+- **Kasa:** `ODEME` kayıtları Kasa defterine altıncı kaynak olarak "Personel Ödemesi" (çıkış) düşer; kasa Masraflar ile aynı yoldan (`resolveKasaId`) çözülür, `KASA_ID_TABLES`'a eklendi. Kasa özeti (Raporlar) nakit personel ödemesini gidere sayar. Maaş/prim tahakkuku kasaya dokunmaz.
+- **Raporlar:** personel gideri Masraf'a eklenir (Kâr doğru çıkar), "Toplam Masraf" kartında "Personel dahil" satırı. Hangi kayıtların sayıldığı Genel Ayarlar → Çalışanlar → **Maaşı Hakediş Tarihinde Gider Say** (`app_settings.salary_expense_basis`): açık (varsayılan, `accrual`) → maaş+prim hakediş tarihinde; kapalı (`payment`) → ödeme/avans ödendiği gün. İkisi birden sayılmaz; değiştirince geçmiş aylar da yeni kurala göre hesaplanır. Kural tek yerde (`personnelExpenseKindsSql`, `src/lib/employeesServer.ts`); Raporlar ve **Yıllık Özet** (`/api/reports/monthly-financials` öneri değerleri) aynı ifadeyi kullanır. Daha önce "Kaydet"e basılmış Yıllık Özet ayları elle girilmiş değer olduğundan değişmez.
+- **Çift sayım uyarısı:** Ustalas ("Ali Maaş") ve FB Lastik ("Personal Maaşı", "fb maaş") maaşı Masraflar'a yazıyordu. Geçmişe dokunulmaz. Adında maaş/maas/personel/personal geçen masraf kategorileri tespit edilir: Çalışanlar listesinde kapatılabilir uyarı; firmada aktif çalışan varken Masraflar'a bu kategoriyle kayıt girilirse kayıt yapılır ama uyarı toast'ı çıkar.
+- **Silme/arşiv:** kaydı olan çalışan silinmez (409), arşivlenir. Bakiyesi sıfır değilken de arşivlenebilir, onay penceresi kalan borcu/avansı söyler. Kayıt düzenleme yok; hatalı kayıt silinip yeniden girilir. Tüm değişiklikler Aktivite Geçmişi'ne düşer (`employee.*`).
+- **Yetki — yalnızca Yönetici (kullanıcı kararı 2026-11-30):** maaş bilgisi hassas; Çalışanlar Kullanıcılar/Genel Ayarlar gibi devredilemez (`PAGE_RESOURCE` `__admin_only__`, `employeesGuard` rol kontrolü, `RESOURCE_ACTIONS`'ta yok — personele bu izin verilemez). Modül ayrıca kapatılabilir: tek kontrol `src/lib/modules.ts` `isEmployeesEnabled` (menü, sayfa, API) — ücretliye çevirme adımları dosyada yazılı.
+- **Maaş gizliliği (personel için maskeleme, `src/lib/salaryPrivacy.ts`):** Yönetici için hiçbir şey değişmez. Personel; **Kasa**'da personel ödemelerini "Personel · Personel ödemesi", maaş kategorisindeki masrafları "Personel gideri" olarak; **Masraflar** ve **Sabit Giderler**'de maaş kategorisindeki satırları "Personel gideri" (açıklamasız) olarak görür — tutarlar aynı, kasa bakiyesi ve masraf toplamı Yönetici'dekiyle birebir tutar. Maskeli satırlar personel tarafından düzenlenemez/silinemez (sunucuda 403, ekranda düğme yok), maaş şablonları personelin "Sabit Giderleri Ekle"sine girmez, maaş kategori adları personele önerilmez. **Raporlar**'da toplam masraf aynı, "Personel dahil" payı ve eklenmemiş maaş şablonunun adı yalnızca Yönetici'ye.
+- **Ekranlar:** `/admin/calisanlar` (arama, bakiye filtresi, arşiv, bakiyeye/ada göre sıralama, alt toplamlar) ve `/admin/calisanlar/[id]` (bakiye kartları, bilgiler + IBAN kopyala, Açık Kalemler / Hareketler, Maaş/Prim Ekle, Ödeme/Avans Ver, Düzenle, Arşivle, Sil). Yeni/Düzenle ayrı sayfa değil pencere (Kaydet ve Yeni Ekle var).
+- **Faz 1'de olmayanlar:** döviz, çalışan kategorileri, ekstre Excel/yazdırma, çalışanın kendi masraf fişi, ekli notlar, Paraşüt senkronu.
+- **Uç durum kontrolü (2026-11-30, 185 kontrol + 263 izin matrisi kontrolü, hepsi geçti):** geçersiz/taşan id (`parseDbId`) 404, nesne olmayan gövde (`asObject`) 400, tutar kuruşa yuvarlandıktan SONRA doğrulanır (`parseAmount`; 0,001 → 400, sınır 9.999.999.999,99), personel ödemesi yalnızca TL kasaya, geçersiz liste filtresi yok sayılır, aramada `%`/`_` harf olarak aranır. Aynı id koruması Masraflar, Sabit Giderler ve Kasalar uçlarına da eklendi. Randevular'da **Siparişe Dönüştür** artık `orders.edit` izni olmayan personelde görünmüyor (sunucu zaten 403 veriyordu); personel giriş yönlendirme sırasına Faturalar eklendi.
+- **Aynı değişiklikte düzeltilen eski hata:** personelin girişte yönlendirildiği sayfa kaynak adından üretiliyordu (`/admin/${resource}`); yalnızca Takvim ya da Paylaşılan Stok izni olan personel `/admin/calendar`, `/admin/shared_stock` gibi olmayan sayfalara düşüyordu. Artık yol sayfa tablosundan (`PAGE_RESOURCE`) alınıyor.
+
+---
+
 ## Ortam Değişkenleri (.env.local)
 
 ```env
@@ -818,6 +838,9 @@ Tam ve güncel şema `database/schema.sql` dosyasındadır (idempotent — tekra
 | GET | `/api/reports/cash-summary` | Kasa (Nakit) özeti — tüm zamanlar, ay filtresinden bağımsız (`reports.view`) |
 | GET/PUT | `/api/reports/monthly-financials` | Yıllık Özet: kayıtlı ya da önerilen aylık Gelir/Gider (`reports.view`) / ayı sabitle (admin) |
 | GET/POST | `/api/expenses`, `/api/expenses/:id` (PUT/DELETE) | Masraf CRUD (admin) — GET `year`/`month` filtreler; POST `{ items: [...] }` çoklu satırı tek transaction'da ekler |
+| GET/POST | `/api/employees`, `/api/employees/:id` (GET/PUT/DELETE), `/api/employees/:id/archive` (POST) | Çalışanlar (Bölüm 28) — liste arama/filtre/arşiv/sıralama + toplamlar; kaydı olan çalışan silinmez (409) |
+| POST/DELETE | `/api/employees/:id/entries`, `/api/employees/:id/entries/:entryId` | Maaş / prim / ödeme ekle, sil (`employees.manage_balance`); ödeme Kasa defterine düşer |
+| GET/POST | `/api/employees/payroll?month=YYYY-MM` | Ayın sabit maaşları: önizleme / ekle (aynı ay ikinci kez eklenmez) |
 | GET | `/api/expenses/categories` | Bugüne kadar fiilen kullanılmış masraf kategorileri (distinct, tüm zamanlar) — Kategori alanı önerisi için |
 | GET/POST | `/api/recurring-expenses`, `/api/recurring-expenses/:id` (PUT/DELETE) | Sabit gider şablonu CRUD (admin) — PUT `is_active` ile aktif/pasif de yapılır |
 | POST | `/api/auth/login`, `/api/auth/logout` | Giriş/çıkış |
@@ -945,6 +968,8 @@ Tam ve güncel şema `database/schema.sql` dosyasındadır (idempotent — tekra
 /admin/quotes/:id/edit        → Teklif düzenle (siparişe dönüşmemişse)
 /admin/reports                → İstatistik & raporlama (admin)
 /admin/expenses               → Masraflar (admin)
+/admin/calisanlar             → Çalışanlar (Bölüm 28)
+/admin/calisanlar/[id]        → Çalışan detayı: bakiye, açık kalemler, hareketler
 /admin/services               → Hizmet & fiyat yönetimi (admin)
 /admin/storage                → Depolama yönetimi (admin)
 /admin/products               → Ürün Kataloğu + Malzeme Hareketleri (admin)

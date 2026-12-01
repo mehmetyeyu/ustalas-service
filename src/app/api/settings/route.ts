@@ -94,6 +94,8 @@ export async function PUT(request: NextRequest) {
     // Aynı desen: gönderilmezse (Randevu Ayarları gibi bu alanı bilmeyen
     // sayfalar) mevcut değer korunur. Boş liste geçerli (alt satır gizli).
     const order_line_display = body.order_line_display == null ? null : sanitizeOrderLineDisplay(body.order_line_display);
+    // Aynı desen: gönderilmezse mevcut değer korunur.
+    const salary_expense_basis = body.salary_expense_basis == null ? null : String(body.salary_expense_basis);
     const contact_name = body.contact_name ? String(body.contact_name).trim().slice(0, 150) || null : null;
     const contact_email = body.contact_email ? String(body.contact_email).trim().slice(0, 150) || null : null;
     // İyzico faturalandırma akışı (bkz. src/lib/iyzico.ts:normalizeGsmNumber)
@@ -161,6 +163,9 @@ export async function PUT(request: NextRequest) {
     if (body.order_line_display != null && order_line_display === null) {
       return NextResponse.json({ error: "Geçersiz sipariş satırı gösterimi." }, { status: 400 });
     }
+    if (salary_expense_basis !== null && salary_expense_basis !== "accrual" && salary_expense_basis !== "payment") {
+      return NextResponse.json({ error: "Geçersiz personel gideri seçimi." }, { status: 400 });
+    }
     if (quote_no_format !== null && !(QUOTE_NO_FORMATS as readonly string[]).includes(quote_no_format)) {
       return NextResponse.json({ error: "Geçersiz teklif numarası biçimi." }, { status: 400 });
     }
@@ -183,6 +188,7 @@ export async function PUT(request: NextRequest) {
            shared_stock_enabled=$25, custom_order_no_enabled=$26, plate_required=$28,
            quote_no_format=COALESCE($29, quote_no_format),
            order_line_display=COALESCE($30::text[], order_line_display),
+           salary_expense_basis=COALESCE($31, salary_expense_basis),
            updated_at=CURRENT_TIMESTAMP
        WHERE tenant_id=$27`,
       [
@@ -196,7 +202,7 @@ export async function PUT(request: NextRequest) {
         whatsapp_enabled, whatsapp_access_token_input,
         whatsapp_phone_number_id, whatsapp_business_account_id, whatsapp_template_name,
         shared_stock_enabled, custom_order_no_enabled,
-        user.tenantId, plate_required, quote_no_format, order_line_display,
+        user.tenantId, plate_required, quote_no_format, order_line_display, salary_expense_basis,
       ]
     );
 

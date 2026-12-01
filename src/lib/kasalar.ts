@@ -107,6 +107,7 @@ const KASA_ID_TABLES = [
   "expenses",
   "recurring_expenses",
   "customer_ledger_entries",
+  "employee_entries",
 ] as const;
 
 // Bir kasanın linked_payment_type'ı değiştiğinde (ilk kez bağlanır ya da

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { parseDbId } from "@/lib/employees";
+import { LOCKED_SALARY_ERROR, canSeeSalaries, isLockedSalaryRow } from "@/lib/salaryPrivacy";
 import { resolveKasaId, InvalidKasaError } from "@/lib/kasalar";
 
 export async function PUT(
@@ -14,6 +16,12 @@ export async function PUT(
 
   try {
     const { id } = await params;
+    // Geçersiz/taşan id 404 — Postgres'e gitse 500 olurdu.
+    if (parseDbId(id) === null) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
+    // Maaş gizliliği: personel maskelenmiş maaş satırını değiştiremez.
+    if (!canSeeSalaries(user) && (await isLockedSalaryRow(pool, "expenses", id, user.tenantId!))) {
+      return NextResponse.json({ error: LOCKED_SALARY_ERROR }, { status: 403 });
+    }
     const { expense_date, category, description, amount, payment_type, kasa_id } = await request.json();
 
     if (!expense_date || !String(expense_date).trim()) {
@@ -69,6 +77,12 @@ export async function DELETE(
 
   try {
     const { id } = await params;
+    // Geçersiz/taşan id 404 — Postgres'e gitse 500 olurdu.
+    if (parseDbId(id) === null) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
+    // Maaş gizliliği: personel maskelenmiş maaş satırını değiştiremez.
+    if (!canSeeSalaries(user) && (await isLockedSalaryRow(pool, "expenses", id, user.tenantId!))) {
+      return NextResponse.json({ error: LOCKED_SALARY_ERROR }, { status: 403 });
+    }
     const result = await pool.query("DELETE FROM expenses WHERE id = $1 AND tenant_id = $2", [id, user.tenantId]);
     if (result.rowCount === 0) {
       return NextResponse.json({ error: "Masraf bulunamadı." }, { status: 404 });
