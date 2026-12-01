@@ -4,6 +4,7 @@ import { getAuthUser } from "@/lib/auth";
 import { trialDaysLeft, isInvoiceInfoComplete } from "@/lib/billing";
 import { buildCustomerFromTenant, cancelSubscription, initializeCheckoutForm } from "@/lib/iyzico";
 import { ensurePricingPlanRef } from "@/lib/platformPricing";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Abonelik başlatır (bkz. plan) — sadece admin (staff faturalandırma
 // yönetemez, /admin/settings ile aynı __admin_only__ deseni). Kart bilgisi
@@ -14,7 +15,9 @@ export async function POST(request: NextRequest) {
   if (user.role !== "admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { plan, acceptedTerms } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { plan, acceptedTerms } = reqBody;
     // Client-side checkbox tek başına yeterli değil — Mesafeli Satış
     // Sözleşmesi'ndeki cayma hakkı feragatinin geçerli olması için ödeme
     // anında açık onay burada da zorunlu kılınır ve ne zaman verildiği

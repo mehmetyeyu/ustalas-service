@@ -4,13 +4,16 @@ import { BCRYPT_COST } from "@/lib/password";
 import pool from "@/lib/db";
 import { revokeResetTokens } from "@/lib/passwordReset";
 import { getAuthUser } from "@/lib/auth";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function PATCH(request: NextRequest) {
   const authUser = await getAuthUser();
   if (!authUser) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
 
   try {
-    const { currentPassword, newPassword } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { currentPassword, newPassword } = reqBody;
 
     if (!currentPassword || !newPassword) {
       return NextResponse.json(

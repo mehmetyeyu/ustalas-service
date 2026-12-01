@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/permissions";
 import { parseDbId } from "@/lib/employees";
 import { LOCKED_SALARY_ERROR, canSeeSalaries, isLockedSalaryRow } from "@/lib/salaryPrivacy";
 import { resolveKasaId, InvalidKasaError } from "@/lib/kasalar";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function PUT(
   request: NextRequest,
@@ -22,7 +23,9 @@ export async function PUT(
     if (!canSeeSalaries(user) && (await isLockedSalaryRow(pool, "recurring_expenses", id, user.tenantId!))) {
       return NextResponse.json({ error: LOCKED_SALARY_ERROR }, { status: 403 });
     }
-    const { category, description, amount, payment_type, is_active, kasa_id } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { category, description, amount, payment_type, is_active, kasa_id } = reqBody;
     if (!category || !String(category).trim()) {
       return NextResponse.json({ error: "Kategori zorunludur." }, { status: 400 });
     }

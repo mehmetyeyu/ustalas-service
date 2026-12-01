@@ -8,6 +8,7 @@ import { ALLOWED_ROLES } from "@/lib/roles";
 import { isValidPermissionKey } from "@/lib/permissions";
 import { logAudit } from "@/lib/auditLog";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function PATCH(
   request: NextRequest,
@@ -20,7 +21,9 @@ export async function PATCH(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const { role, password, username, unlock, forceLogout, isActive, permissions } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { role, password, username, unlock, forceLogout, isActive, permissions } = reqBody;
 
     if (
       role === undefined &&

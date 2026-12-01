@@ -7,6 +7,7 @@ import { normalizeYear } from "@/lib/productsExcel";
 import { parseStorageId, resolveStorageTextFields } from "@/lib/storageInput";
 import { normalizeTeslimAciklama } from "@/lib/storageDelivery";
 import { resolveStorageTireColumns, StorageTiresValidationError } from "@/lib/storageTires";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function PATCH(
   request: NextRequest,
@@ -19,7 +20,8 @@ export async function PATCH(
   try {
     const id = parseStorageId((await params).id);
     if (id === null) return NextResponse.json({ error: "Kayıt bulunamadı." }, { status: 404 });
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const { adet, teslim_edildi, teslim_tarihi } = body;
     const { depo_no, plate, customer_name, phone, mevsim, aciklama, islem_tarihi } = resolveStorageTextFields(body);
 

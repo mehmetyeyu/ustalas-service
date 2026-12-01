@@ -4,6 +4,7 @@ import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { canSeeSalaries, maskExpenseRow } from "@/lib/salaryPrivacy";
 import { resolveKasaId, InvalidKasaError } from "@/lib/kasalar";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function GET() {
   const user = await getAuthUser();
@@ -32,7 +33,9 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "expenses.create")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { category, description, amount, payment_type, kasa_id } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { category, description, amount, payment_type, kasa_id } = reqBody;
     if (!category || !String(category).trim()) {
       return NextResponse.json({ error: "Kategori zorunludur." }, { status: 400 });
     }

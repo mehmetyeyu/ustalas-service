@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
 import { getPlatformPricing, updatePlatformPricing } from "@/lib/platformPricing";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Süper Admin Paneli — bkz. src/app/api/super-admin/tenants/route.ts
 // üstündeki not, aynı role deseni. Platform genelinde SABİT TL fiyatını
@@ -28,7 +29,9 @@ export async function PUT(request: NextRequest) {
   if (!user || user.role !== "super_admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { monthlyPrice, yearlyPrice } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { monthlyPrice, yearlyPrice } = reqBody;
     const monthly = Number(monthlyPrice);
     const yearly = Number(yearlyPrice);
     if (!Number.isFinite(monthly) || monthly <= 0 || !Number.isFinite(yearly) || yearly <= 0) {

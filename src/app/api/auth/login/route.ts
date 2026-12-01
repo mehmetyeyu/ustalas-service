@@ -5,13 +5,16 @@ import pool from "@/lib/db";
 import { UI_PREF_COOKIE, uiPrefCookieOptions, uiPrefCookieValue } from "@/lib/uiThemeBoot";
 import { resolveBetaVersion, resolveUiVersion } from "@/lib/uiVersion";
 import { signToken, REMEMBER_ME_EXPIRES_IN, REMEMBER_ME_MAX_AGE_SECONDS } from "@/lib/auth";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 const MAX_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
 
 export async function POST(request: NextRequest) {
   try {
-    const { code, username, password, rememberMe } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { code, username, password, rememberMe } = reqBody;
 
     if (!code || !username || !password) {
       return NextResponse.json(

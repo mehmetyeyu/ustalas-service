@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { isInvoiceInfoComplete, type InvoiceInfo } from "@/lib/billing";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Fatura bilgileri — /admin/billing'de plan kartlarının üstünde gösterilen
 // form (bkz. src/lib/billing.ts isInvoiceInfoComplete). Sadece admin
@@ -28,7 +29,8 @@ export async function PUT(request: NextRequest) {
   if (user.role !== "admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const entityType = body.billing_entity_type === "company" ? "company" : body.billing_entity_type === "individual" ? "individual" : null;
     const info: InvoiceInfo = {
       billing_entity_type: entityType,

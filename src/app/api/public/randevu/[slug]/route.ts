@@ -6,6 +6,7 @@ import { isSlotStillAvailable, isWithinBookableWindow, DEFAULT_DURATION_MINUTES,
 import { getClientIp } from "@/lib/clientIp";
 import { notifyTenantAdmins } from "@/lib/push";
 import { withCors, corsPreflight } from "@/lib/publicCors";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export const OPTIONS = corsPreflight;
 
@@ -36,7 +37,8 @@ export async function POST(
   if (!tenant) return json({ error: "Bulunamadı." }, { status: 404 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const { plate, customer_name, customer_phone, service_id, requested_at, website } = body;
 
     if (website) {

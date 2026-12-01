@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function PATCH(
   request: NextRequest,
@@ -15,7 +16,9 @@ export async function PATCH(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const { name } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { name } = reqBody;
     if (!name || !String(name).trim()) {
       return NextResponse.json({ error: "Tedarikçi adı zorunludur." }, { status: 400 });
     }

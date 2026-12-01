@@ -8,6 +8,7 @@ import { parseStorageId, resolveStorageTextFields } from "@/lib/storageInput";
 import { todayIstanbul } from "@/lib/quotes";
 import { isOrderAlreadyStoredError, ORDER_ALREADY_STORED, resolveStorageOrderId, StorageOrderLinkError } from "@/lib/storageOrderLink";
 import { resolveStorageTireColumns, StorageTiresValidationError } from "@/lib/storageTires";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Mevsim değişimi — bkz. sunum "Depoda Mevsim Değişimi Akışı": müşteri geldi,
 // depodaki eski lastiği teslim aldı, yenisini bıraktı. Önceden bu TEK kayıt
@@ -30,7 +31,8 @@ export async function POST(
 
   const client = await pool.connect();
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const { adet } = body;
     const { mevsim, aciklama, islem_tarihi } = resolveStorageTextFields(body);
 

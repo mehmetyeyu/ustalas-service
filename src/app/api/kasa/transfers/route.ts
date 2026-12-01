@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { assertKasaBelongsToTenant, InvalidKasaError } from "@/lib/kasalar";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Kasa sayfasındaki "Kasalar Arası Transfer" — bir kasadan diğerine para
 // aktarımı, TEK işlemle, birbirine bağlı (cash_ledger_entries.transfer_pair_id)
@@ -17,7 +18,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const fromKasaId = Number(body.from_kasa_id);
     const toKasaId = Number(body.to_kasa_id);
     const amount = Number(body.amount);

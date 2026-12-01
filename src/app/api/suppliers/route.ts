@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Sipariş oluşturma ekranındaki Tedarikçi alanı için dizin listesi. İstemci
 // tarafında TanStack Query önbelleğinde tutulur ve değiştiren işlemlerden sonra
@@ -28,7 +29,9 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "suppliers.create")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { name } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { name } = reqBody;
     if (!name || !String(name).trim()) {
       return NextResponse.json({ error: "Tedarikçi adı zorunludur." }, { status: 400 });
     }

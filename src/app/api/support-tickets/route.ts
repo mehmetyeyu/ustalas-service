@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { notifySuperAdmins } from "@/lib/push";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Destek Talepleri — hiçbir kaynak iznine bağlı değil (bkz. permissions.ts
 // PAGE_RESOURCE, "/admin/destek" → resource: null), panele giren herhangi
@@ -50,7 +51,8 @@ export async function POST(request: NextRequest) {
   if (!user.tenantId) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const subject = String(body?.subject ?? "").trim();
     const message = String(body?.message ?? "").trim();
     if (!subject || !message) {

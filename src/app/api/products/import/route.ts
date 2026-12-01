@@ -4,6 +4,7 @@ import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { ParsedProductRow } from "@/lib/productsExcel";
 import { upsertDirectoryNames } from "@/lib/directories";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 const MAX_BATCH_SIZE = 200;
 
@@ -66,7 +67,8 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "products.edit")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const rows = body.rows as ParsedProductRow[] | undefined;
 
     if (!Array.isArray(rows) || rows.length === 0) {

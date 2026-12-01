@@ -7,6 +7,7 @@ import { normalizeYear } from "@/lib/productsExcel";
 import { syncSingleStockEntryPrice, syncMinStockThreshold } from "@/lib/productStock";
 import { toNullableNumber, toNullableText } from "@/lib/formValues";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Sipariş Düzelt ekranında, zaten bir partiye bağlı (product_id dolu) bir
 // satırın güncel stok durumunu öğrenmek için kullanılır — stok Girişi/Çıkışı
@@ -48,7 +49,8 @@ export async function PATCH(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const {
       code, brand, size_desc, season, supplier, location, barcode, production_week, production_year,
       purchase_price, sale_price, stock_qty, product_type, width_mm, profile_pct, rim_diameter, tread_depth_mm,

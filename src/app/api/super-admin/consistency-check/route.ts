@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { getSubscription, listSubscriptions } from "@/lib/iyzico";
 import { logBillingEvent } from "@/lib/billingEvents";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // DB↔iyzico abonelik tutarlılık denetimi — bkz. src/lib/iyzico.ts
 // upgradeSubscription notu: repricing cron'unun kullandığı /upgrade her
@@ -153,7 +154,9 @@ export async function POST(request: NextRequest) {
   if (!user || user.role !== "super_admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { tenantId, subscriptionRef, pricingPlanRef } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { tenantId, subscriptionRef, pricingPlanRef } = reqBody;
     if (!tenantId || !subscriptionRef) {
       return NextResponse.json({ error: "tenantId ve subscriptionRef zorunludur." }, { status: 400 });
     }

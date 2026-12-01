@@ -6,6 +6,7 @@ import { hasPermission } from "@/lib/permissions";
 import { isValidPaymentType, flatPaymentOptions } from "@/lib/paymentTypes";
 import { syncOrderLedgerBatch, LedgerCustomerRequiredError, isCariPaidIn, loadOrderLedgerStatuses } from "@/lib/customerLedger";
 import { resolveKasaId } from "@/lib/kasalar";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 const MAX_LINES = 500;
 
@@ -32,7 +33,8 @@ export async function PATCH(request: NextRequest) {
   if (!hasPermission(user, "orders.edit")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const lineIds = Array.isArray(body.line_ids)
       ? Array.from(new Set(body.line_ids.map(Number).filter((n: number) => Number.isInteger(n))))
       : [];

@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { parseCorporateFields, parseCreditLimit, parseDiscountRate } from "@/lib/customers";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Sipariş oluşturma ekranındaki Müşteri alanı için dizin listesi.
 export async function GET(request: NextRequest) {
@@ -74,7 +75,8 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "customers.create")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const { name, phone } = body;
     if (!name || !String(name).trim()) {
       return NextResponse.json({ error: "Müşteri adı zorunludur." }, { status: 400 });

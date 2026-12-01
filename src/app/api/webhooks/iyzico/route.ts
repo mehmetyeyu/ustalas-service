@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { findPaymentId, getSubscription, verifyWebhookSignature } from "@/lib/iyzico";
 import { logBillingEvent } from "@/lib/billingEvents";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 interface SubscriptionOrder {
   referenceCode: string;
@@ -34,7 +35,8 @@ async function fetchFailureReason(subscriptionReferenceCode: string, orderRefere
 // olmadan bu route HİÇBİR state değişikliği yapmaz — sahte bir "ödeme
 // başarılı" isteğiyle bir firmanın kilidini açtırmak mümkün olmasın diye.
 export async function POST(request: NextRequest) {
-  const body = await request.json();
+  const body = await readJson(request);
+  if (!body) return invalidBody();
   const { iyziEventType, subscriptionReferenceCode, orderReferenceCode, customerReferenceCode } = body;
 
   if (process.env.IYZICO_WEBHOOK_SIGNATURE_ENABLED !== "true") {

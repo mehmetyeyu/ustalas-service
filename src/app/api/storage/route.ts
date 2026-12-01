@@ -10,6 +10,7 @@ import { isOrderAlreadyStoredError, ORDER_ALREADY_STORED, resolveStorageOrderId,
 import { resolveStorageTextFields } from "@/lib/storageInput";
 import { nextFreeDepoNo } from "@/lib/storageDepoNo";
 import { resolveStorageTireColumns, StorageTiresValidationError } from "@/lib/storageTires";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function GET(request: NextRequest) {
   const user = await getAuthUser();
@@ -52,7 +53,8 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "storage.create")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const { adet } = body;
     const { depo_no, plate, customer_name, phone, mevsim, aciklama, islem_tarihi } = resolveStorageTextFields(body);
 

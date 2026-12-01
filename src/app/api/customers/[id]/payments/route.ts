@@ -6,6 +6,7 @@ import { validateManualLedgerInput, InvalidLedgerInputError } from "@/lib/custom
 import { resolveKasaId, InvalidKasaError } from "@/lib/kasalar";
 import { logAudit } from "@/lib/auditLog";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Müşteriler ekranındaki "Tahsilat Al / Borç Ekle" — bağımsız bir cari
 // hareketi (herhangi bir siparişe bağlı DEĞİL, bkz. src/lib/customerLedger.ts
@@ -26,7 +27,8 @@ export async function POST(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
 
     let input;
     let kasaId: number | null;

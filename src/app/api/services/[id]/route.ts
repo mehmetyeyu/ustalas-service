@@ -4,6 +4,7 @@ import { parseServiceVatRate } from "@/lib/einvoice/vat";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function PUT(
   request: NextRequest,
@@ -16,7 +17,8 @@ export async function PUT(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const { name, price, is_active, bookable, duration_minutes, tracks_size } = body;
     const vat = parseServiceVatRate(body);
     if (vat.provided && "error" in vat) return NextResponse.json({ error: vat.error }, { status: 400 });

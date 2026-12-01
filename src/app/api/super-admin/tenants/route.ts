@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { provisionTenant } from "@/lib/provisionTenant";
 import { getPlatformPricing } from "@/lib/platformPricing";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Süper Admin Paneli — hiçbir gerçek müşteriye ait olmayan, tüm firmaları
 // (tenants) yönetebilen ayrı bir üst-düzey rol (bkz. src/app/super-admin/,
@@ -48,7 +49,9 @@ export async function POST(request: NextRequest) {
   if (!user || user.role !== "super_admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { tenantName, adminUsername, adminPassword, contactName, contactEmail, contactPhone } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { tenantName, adminUsername, adminPassword, contactName, contactEmail, contactPhone } = reqBody;
     if (!tenantName || !String(tenantName).trim()) {
       return NextResponse.json({ error: "Firma adı zorunludur." }, { status: 400 });
     }

@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { notifyTenantUsers } from "@/lib/push";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function GET(
   _request: NextRequest,
@@ -51,7 +52,8 @@ export async function POST(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const message = String(body?.message ?? "").trim();
     if (!message) return NextResponse.json({ error: "Mesaj zorunludur." }, { status: 400 });
 
@@ -97,7 +99,8 @@ export async function PATCH(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const status = String(body?.status ?? "");
     if (status !== "ACIK" && status !== "KAPALI") {
       return NextResponse.json({ error: "Geçersiz durum." }, { status: 400 });

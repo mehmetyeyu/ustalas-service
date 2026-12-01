@@ -7,6 +7,7 @@ import { normalizeYear } from "@/lib/productsExcel";
 import { escapeLike } from "@/lib/sqlSafety";
 import { syncMinStockThreshold } from "@/lib/productStock";
 import { toNullableNumber, toNullableText } from "@/lib/formValues";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Liste Kod bazında GRUPLANIR: her Ürün Kodu tek bir kart/satır, altında farklı
 // Üretim Tarihli partiler (batches) yer alır. Sayfalama grup (distinct kod)
@@ -250,7 +251,8 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "products.create")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const {
       code, brand, size_desc, season, supplier, location, barcode, production_week, production_year,
       purchase_price, sale_price, stock_qty, product_type, width_mm, profile_pct, rim_diameter, tread_depth_mm,

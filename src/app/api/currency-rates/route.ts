@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Tenant başına, para birimi başına GÜNCEL TL kuru — Kasaları Yönet'ten
 // kullanıcı ne zaman isterse günceller (bkz. database/schema.sql:
@@ -32,7 +33,9 @@ export async function PUT(request: NextRequest) {
   if (!hasPermission(user, "kasa.manage")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { currency, rate_to_try } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { currency, rate_to_try } = reqBody;
     const trimmedCurrency = currency == null ? "" : String(currency).trim().toUpperCase();
     if (!/^[A-Z]{3}$/.test(trimmedCurrency)) {
       return NextResponse.json({ error: "Geçersiz para birimi kodu." }, { status: 400 });

@@ -5,6 +5,7 @@ import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { notifyCustomerAppointmentConfirmed } from "@/lib/whatsapp";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 const APPROVAL_STATUSES = new Set(["ONAYLANDI", "REDDEDILDI", "GELMEDI", "IPTAL"]);
 
@@ -25,7 +26,8 @@ export async function PATCH(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const { status, plate, customer_name, customer_phone, service_id, requested_at, notes } = body;
 
     if (status !== undefined) {

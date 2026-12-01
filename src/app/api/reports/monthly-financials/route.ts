@@ -3,6 +3,7 @@ import { personnelExpenseKindsSql } from "@/lib/employeesServer";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Aylık Gelir-Gider-Kar/Zarar Raporu — bkz. database/schema.sql'deki
 // monthly_financials yorumu. Bir ay için kayıt varsa (admin daha önce
@@ -129,7 +130,9 @@ export async function PUT(request: NextRequest) {
   if (user.role !== "admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { year, month, income, expense, ciro, maliyet } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { year, month, income, expense, ciro, maliyet } = reqBody;
     const yearNum = Number(year);
     const monthNum = Number(month);
     const incomeNum = Number(income);

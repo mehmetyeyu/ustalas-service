@@ -11,6 +11,7 @@ import { isCariPartial, isCariSettled, loadOrderLedgerStatuses } from "@/lib/cus
 import { countWorkingDays, hasAnyWorkingDay, type WorkingHours } from "@/lib/appointmentSlots";
 import { logAudit } from "@/lib/auditLog";
 import { linkVehicle } from "@/lib/vehicles";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 interface OrderLineInput {
   service_name: string;
@@ -195,7 +196,9 @@ export async function POST(request: NextRequest) {
   if (!user) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
 
   try {
-    const { plate, customer_name, customer_phone, notes, lines, order_date, custom_order_no, no_plate, driver_name, driver_phone } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { plate, customer_name, customer_phone, notes, lines, order_date, custom_order_no, no_plate, driver_name, driver_phone } = reqBody;
     // Kurumsal siparişte aracı getiren kişi (bkz. database/schema.sql).
     const driverName = String(driver_name ?? "").trim().slice(0, 100) || null;
     const driverPhone = String(driver_phone ?? "").trim().slice(0, 20) || null;

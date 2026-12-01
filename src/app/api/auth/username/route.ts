@@ -2,13 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { revokeResetTokens } from "@/lib/passwordReset";
 import { getAuthUser } from "@/lib/auth";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function PATCH(request: NextRequest) {
   const authUser = await getAuthUser();
   if (!authUser) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
 
   try {
-    const { username } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { username } = reqBody;
 
     if (!username || !String(username).trim()) {
       return NextResponse.json({ error: "Kullanıcı adı zorunludur." }, { status: 400 });

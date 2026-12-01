@@ -4,6 +4,7 @@ import { getAuthUser } from "@/lib/auth";
 import { cancelSubscription } from "@/lib/iyzico";
 import { TENANT_ID_TABLES_IN_DELETE_ORDER } from "@/lib/tenantDeletion";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Bir firmayı Aktif/Pasif yapar — bkz. src/lib/auth.ts (getAuthUserByToken)
 // ve src/app/api/auth/login/route.ts: is_active=false olan bir firmanın
@@ -18,7 +19,9 @@ export async function PATCH(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const { is_active } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { is_active } = reqBody;
     if (typeof is_active !== "boolean") {
       return NextResponse.json({ error: "Geçersiz durum." }, { status: 400 });
     }
@@ -55,7 +58,9 @@ export async function DELETE(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const { confirmName } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { confirmName } = reqBody;
 
     const client = await pool.connect();
     try {

@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/permissions";
 import { getAppSettings } from "@/lib/settings";
 import { isValidPaymentType, flatPaymentOptions } from "@/lib/paymentTypes";
 import { applyKasaLinkChange } from "@/lib/kasalar";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Kasa sayfasındaki "Kasaları Yönet" ile oluşturulan fiziksel kasa dizini
 // (ör. "Nazım Kasa", "Sait Kasa") — suppliers'ın aksine serbest metin upsert
@@ -71,7 +72,9 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "kasa.manage")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { name, linked_payment_type, currency } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { name, linked_payment_type, currency } = reqBody;
     if (!name || !String(name).trim()) {
       return NextResponse.json({ error: "Kasa adı zorunludur." }, { status: 400 });
     }

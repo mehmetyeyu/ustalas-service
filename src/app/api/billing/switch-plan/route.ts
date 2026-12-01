@@ -4,6 +4,7 @@ import { getAuthUser } from "@/lib/auth";
 import { buildCustomerFromTenant, cancelSubscription, initializeCheckoutForm } from "@/lib/iyzico";
 import { isInvoiceInfoComplete } from "@/lib/billing";
 import { ensurePricingPlanRef } from "@/lib/platformPricing";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // iyzico'nun /upgrade uç noktası yalnızca AYNI ödeme periyodundaki planlar
 // arasında çalışıyor (bkz. plan, "Aylık↔Yıllık native upgrade ile
@@ -16,7 +17,9 @@ export async function POST(request: NextRequest) {
   if (user.role !== "admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { plan, acceptedTerms } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { plan, acceptedTerms } = reqBody;
     // bkz. /api/billing/checkout — aynı gerekçe, plan değişimi de yeni bir
     // checkout/tahsilat başlattığından aynı onay burada da zorunlu. Plan
     // geçerliliğinden ÖNCE kontrol edilir.

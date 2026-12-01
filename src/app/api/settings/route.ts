@@ -7,6 +7,7 @@ import { invalidateBookingConfigCache } from "@/lib/publicBookingConfigCache";
 import { normalizeTurkishPhone } from "@/lib/phone";
 import { QUOTE_NO_FORMATS } from "@/lib/quotes";
 import { sanitizeOrderLineDisplay } from "@/lib/orderLineDisplay";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function GET() {
   const user = await getAuthUser();
@@ -54,7 +55,8 @@ export async function PUT(request: NextRequest) {
   if (user.role !== "admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const business_name = String(body.business_name ?? "").trim();
     const storage_overdue_months = Number(body.storage_overdue_months);
     const payment_types = Array.isArray(body.payment_types)

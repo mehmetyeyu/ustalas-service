@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Mağaza Stok / Depo Stok arasında kısmi miktar taşıma — ör. 8 adetlik bir
 // partinin 4'ünü Depo'ya gönder, 4'ü Mağaza'da kalsın. Aynı parti (kod+
@@ -23,7 +24,9 @@ export async function POST(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const { quantity, to_location } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { quantity, to_location } = reqBody;
 
     const qty = Math.round(Number(quantity));
     if (!Number.isFinite(qty) || qty <= 0) {

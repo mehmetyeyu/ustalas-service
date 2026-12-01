@@ -6,6 +6,7 @@ import * as XLSX from "xlsx";
 import { parseStorageRows, StorageImportError, type ParsedStorageRow } from "@/lib/storageExcel";
 import { normalizePlate, isValidTrPlate } from "@/lib/plate";
 import { todayIstanbul } from "@/lib/quotes";
+import { invalidBody, readForm } from "@/lib/apiBody";
 
 const MAX_BATCH_SIZE = 500;
 const MAX_REPORTED_ERRORS = 5;
@@ -16,7 +17,8 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "storage.edit")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const formData = await request.formData();
+    const formData = await readForm(request);
+    if (!formData) return invalidBody();
     const file = formData.get("file") as File | null;
     if (!file) return NextResponse.json({ error: "Dosya bulunamadı." }, { status: 400 });
 

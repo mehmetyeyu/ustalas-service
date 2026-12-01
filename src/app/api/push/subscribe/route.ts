@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Eskiden sadece appointments.view izni olanlarla sınırlıydı (randevu
 // bildirimleri tek kullanım alanıydı). Destek Talepleri de push kullanıyor
@@ -38,7 +39,8 @@ export async function POST(request: NextRequest) {
   if (!user) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const endpoint = String(body?.endpoint ?? "");
     const p256dh = String(body?.keys?.p256dh ?? "");
     const auth = String(body?.keys?.auth ?? "");
@@ -74,7 +76,8 @@ export async function DELETE(request: NextRequest) {
   if (!user) return NextResponse.json({ error: "Yetkisiz." }, { status: 401 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const endpoint = String(body?.endpoint ?? "");
     if (!endpoint) return NextResponse.json({ error: "Geçersiz istek." }, { status: 400 });
 

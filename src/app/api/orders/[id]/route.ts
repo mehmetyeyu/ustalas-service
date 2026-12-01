@@ -13,6 +13,7 @@ import { createKasaResolver, InvalidKasaError } from "@/lib/kasalar";
 import { logAudit } from "@/lib/auditLog";
 import { linkVehicle } from "@/lib/vehicles";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 interface EditLineInput {
   id?: number;
@@ -180,7 +181,9 @@ export async function PATCH(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const { payments, payment_note } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { payments, payment_note } = reqBody;
     // Ödeme Notu — ör. "Fatura Edildi" ile kapatırken fatura numarası gibi
     // bir bilgi. Tamamen opsiyonel, kapatma başarısını hiç etkilemez; alan
     // hiç gönderilmediyse (undefined) mevcut değere dokunulmaz.
@@ -320,7 +323,8 @@ export async function PUT(
   try {
     const { id } = await params;
     if (!parseDbId(id)) return NextResponse.json(NOT_FOUND_BODY, { status: 404 });
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const { plate, customer_name, customer_phone, notes, lines, payments, custom_order_no, payment_note } = body;
     // "Aracı Getiren" yalnızca gönderildiyse güncellenir (eski istemci
     // göndermezse mevcut değer kalır).

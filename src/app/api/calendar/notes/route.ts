@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -43,7 +44,8 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "calendar.create")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const noteDate = String(body?.note_date ?? "");
     const title = String(body?.title ?? "").trim();
     // body TEXT kolonu DB'de sınırsız — uygulama seviyesinde makul bir üst

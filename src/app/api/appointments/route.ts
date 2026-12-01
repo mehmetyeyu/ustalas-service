@@ -5,6 +5,7 @@ import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { notifyTenantAdmins } from "@/lib/push";
 import { notifyCustomerAppointmentConfirmed } from "@/lib/whatsapp";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function GET(request: NextRequest) {
   const user = await getAuthUser();
@@ -113,7 +114,9 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "appointments.create")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { plate, customer_name, customer_phone, service_id, requested_at, notes } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { plate, customer_name, customer_phone, service_id, requested_at, notes } = reqBody;
     if (!plate || !String(plate).trim()) {
       return NextResponse.json({ error: "Plaka zorunludur." }, { status: 400 });
     }

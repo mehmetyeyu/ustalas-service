@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/permissions";
 import { createKasaResolver, InvalidKasaError } from "@/lib/kasalar";
 import { isSalaryExpenseCategory } from "@/lib/employees";
 import { canSeeSalaries, maskExpenseRow } from "@/lib/salaryPrivacy";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function GET(request: NextRequest) {
   const user = await getAuthUser();
@@ -75,7 +76,9 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "expenses.create")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const { items } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { items } = reqBody;
     if (!Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ error: "En az bir masraf satırı girilmelidir." }, { status: 400 });
     }

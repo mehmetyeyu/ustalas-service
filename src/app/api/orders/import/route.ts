@@ -6,6 +6,7 @@ import { resolveServiceIds } from "@/lib/serviceCatalog";
 import { upsertDirectoryNames } from "@/lib/directories";
 import { hasPermission } from "@/lib/permissions";
 import { getAutoRegisterCustomers, getCustomOrderNoEnabled } from "@/lib/settings";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 const MAX_BATCH_SIZE = 20;
 
@@ -15,7 +16,8 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "orders.edit")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const orders = body.orders as ParsedOrder[] | undefined;
 
     if (!Array.isArray(orders) || orders.length === 0) {

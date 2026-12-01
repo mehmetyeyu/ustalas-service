@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { put, del } from "@vercel/blob";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
+import { invalidBody, readForm } from "@/lib/apiBody";
 
 // Firma Logosu / Panel Logosu / Firma Kaşesi yükleme+silme — bkz.
 // database/schema.sql tenants.logo_url/panel_logo_url/stamp_url notu.
@@ -30,7 +31,8 @@ export async function POST(request: NextRequest) {
   if (user.role !== "admin") return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const formData = await request.formData();
+    const formData = await readForm(request);
+    if (!formData) return invalidBody();
     const type = formData.get("type");
     const file = formData.get("file");
     if (!isValidType(type)) return NextResponse.json({ error: "Geçersiz görsel tipi." }, { status: 400 });

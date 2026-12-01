@@ -3,6 +3,7 @@ import pool from "@/lib/db";
 import { parseServiceVatRate } from "@/lib/einvoice/vat";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function GET() {
   const user = await getAuthUser();
@@ -26,7 +27,8 @@ export async function POST(request: NextRequest) {
   if (!hasPermission(user, "services.create")) return NextResponse.json({ error: "Yetkisiz." }, { status: 403 });
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
     const { name, price, bookable, duration_minutes, tracks_size } = body;
     const vat = parseServiceVatRate(body);
     if (vat.provided && "error" in vat) return NextResponse.json({ error: vat.error }, { status: 400 });

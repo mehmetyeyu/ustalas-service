@@ -4,6 +4,7 @@ import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { validateManualCashLedgerInput, InvalidCashLedgerInputError } from "@/lib/cashLedger";
 import { assertKasaBelongsToTenant, InvalidKasaError } from "@/lib/kasalar";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // Kasa sayfasındaki "Para Girişi/Çıkışı Ekle" — hiçbir siparişe/masrafa
 // bağlı olmayan bağımsız bir nakit hareketi (bkz. src/app/api/kasa/route.ts
@@ -17,7 +18,8 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = await request.json();
+    const body = await readJson(request);
+    if (!body) return invalidBody();
 
     let input;
     try {

@@ -6,6 +6,7 @@ import { hasPermission } from "@/lib/permissions";
 import { getAppSettings } from "@/lib/settings";
 import { isValidPaymentType, flatPaymentOptions } from "@/lib/paymentTypes";
 import { applyKasaLinkChange } from "@/lib/kasalar";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 class InvalidLinkedPaymentTypeError extends Error {}
 class InvalidCurrencyError extends Error {}
@@ -50,7 +51,9 @@ export async function PATCH(
     const { id } = await params;
     // Geçersiz/taşan id 404 — Postgres'e gitse 500 olurdu.
     if (parseDbId(id) === null) return NextResponse.json({ error: "Kasa bulunamadı." }, { status: 404 });
-    const { name, linked_payment_type, currency } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { name, linked_payment_type, currency } = reqBody;
     if (!name || !String(name).trim()) {
       return NextResponse.json({ error: "Kasa adı zorunludur." }, { status: 400 });
     }

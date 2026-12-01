@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import pool from "@/lib/db";
 import { BCRYPT_COST } from "@/lib/password";
 import { PASSWORD_MAX_LENGTH } from "@/lib/email/validate";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 // "Şifremi unuttum" mailindeki linkle yeni şifre belirleme (bkz.
 // forgot-password). Token tek kullanımlık; kullanılınca kullanıcının diğer
@@ -13,7 +14,9 @@ import { PASSWORD_MAX_LENGTH } from "@/lib/email/validate";
 export async function POST(request: NextRequest) {
   const client = await pool.connect();
   try {
-    const { token, password } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { token, password } = reqBody;
     const tokenStr = String(token ?? "");
     const passwordStr = String(password ?? "");
     if (!tokenStr) return NextResponse.json({ error: "Link geçersiz." }, { status: 400 });

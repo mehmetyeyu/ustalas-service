@@ -9,6 +9,7 @@ import { isValidEmail, PASSWORD_MAX_LENGTH } from "@/lib/email/validate";
 import { welcomeEmail } from "@/lib/email/templates";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { getClientIp } from "@/lib/clientIp";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 
 // Elevire landing'deki "Ücretsiz Hesap Oluştur" (bkz. src/app/kayit/page.tsx)
@@ -19,7 +20,9 @@ import { getClientIp } from "@/lib/clientIp";
 // tenant'ta başka kullanıcı olmadığından çakışma imkânsız.
 export async function POST(request: NextRequest) {
   try {
-    const { email, phone, password, acceptedPrivacyPolicy, turnstileToken } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { email, phone, password, acceptedPrivacyPolicy, turnstileToken } = reqBody;
 
     const emailTrimmed = String(email ?? "").trim();
     const phoneTrimmed = String(phone ?? "").trim();

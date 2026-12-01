@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/permissions";
 import { parseDbId } from "@/lib/employees";
 import { LOCKED_SALARY_ERROR, canSeeSalaries, isLockedSalaryRow } from "@/lib/salaryPrivacy";
 import { resolveKasaId, InvalidKasaError } from "@/lib/kasalar";
+import { invalidBody, readJson } from "@/lib/apiBody";
 
 export async function PUT(
   request: NextRequest,
@@ -22,7 +23,9 @@ export async function PUT(
     if (!canSeeSalaries(user) && (await isLockedSalaryRow(pool, "expenses", id, user.tenantId!))) {
       return NextResponse.json({ error: LOCKED_SALARY_ERROR }, { status: 403 });
     }
-    const { expense_date, category, description, amount, payment_type, kasa_id } = await request.json();
+    const reqBody = await readJson(request);
+    if (!reqBody) return invalidBody();
+    const { expense_date, category, description, amount, payment_type, kasa_id } = reqBody;
 
     if (!expense_date || !String(expense_date).trim()) {
       return NextResponse.json({ error: "Tarih zorunludur." }, { status: 400 });
