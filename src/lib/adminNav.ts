@@ -9,25 +9,24 @@ import { isAccountingEnabled, isEmployeesEnabled } from "./modules";
 // zaman görünür. staff için görünürlük ilgili "<resource>.view" iznine bağlı
 // — bkz. src/lib/permissions.ts (aynı kaynak/aksiyon taksonomisi).
 // Menü dört gruba ayrılır (kullanıcı kararı 2026-12-01: başlıklı, hep açık —
-// 16 madde tek listede küçük ekranda kaydırma istiyordu). Grup sırası
-// NAV_GROUPS, grup içi sıra bu dizideki sıra. "Yeni" rozeti yalnızca gerçekten
-// yeni olanda.
-export const NAV_GROUPS = ["Operasyon", "Stok", "Cari", "Finans"] as const;
+// 16 madde tek listede küçük ekranda kaydırma istiyordu). En sık kullanılanlar
+// en üstte (Operasyon); az kullanılanlar en altta (Satış & Randevu). Grup
+// sırası NAV_GROUPS, grup içi sıra bu dizideki sıra. "Yeni" rozeti yalnızca
+// gerçekten yeni olanda.
+export const NAV_GROUPS = ["Operasyon", "Cari", "Finans", "Satış & Randevu"] as const;
 export type NavGroup = (typeof NAV_GROUPS)[number];
 
 export const NAV_ITEMS = [
   { href: "/admin/orders", label: "Siparişler", resource: "orders", group: "Operasyon" },
-  { href: "/admin/appointments", label: "Randevular", resource: "appointments", group: "Operasyon" },
-  { href: "/admin/takvim", label: "Takvim", resource: "calendar", group: "Operasyon" },
-  { href: "/admin/quotes", label: "Teklifler", resource: "quotes", group: "Operasyon" },
+  { href: "/admin/products", label: "Ürünler", resource: "products", group: "Operasyon" },
   { href: "/admin/storage", label: "Depolama", resource: "storage", group: "Operasyon" },
-  { href: "/admin/products", label: "Ürünler", resource: "products", group: "Stok" },
-  { href: "/admin/shared-stock", label: "Paylaşılan Stok", resource: "shared_stock", group: "Stok" },
-  { href: "/admin/services", label: "Hizmetler", resource: "services", group: "Stok" },
+  { href: "/admin/shared-stock", label: "Paylaşılan Stok", resource: "shared_stock", group: "Operasyon" },
+
   { href: "/admin/customers", label: "Müşteriler", resource: "customers", group: "Cari" },
   { href: "/admin/suppliers", label: "Tedarikçiler", resource: "suppliers", group: "Cari" },
   // Ön muhasebe (src/lib/modules.ts isAccountingEnabled).
   { href: "/admin/alis-faturalari", label: "Alış Faturaları", resource: "purchases", module: "accounting", isNew: true, group: "Cari" },
+
   { href: "/admin/kasa", label: "Kasa", resource: "kasa", group: "Finans" },
   { href: "/admin/expenses", label: "Masraflar", resource: "expenses", group: "Finans" },
   // Ücretli ek özellik (src/lib/addons.ts) — yalnızca firmada açıkken görünür.
@@ -36,6 +35,13 @@ export const NAV_ITEMS = [
   // (src/lib/modules.ts) — personelde ve kapalıyken menüde görünmez.
   { href: "/admin/calisanlar", label: "Çalışanlar", resource: "employees", module: "employees", adminOnly: true, group: "Finans" },
   { href: "/admin/reports", label: "Raporlar", resource: "reports", group: "Finans" },
+
+  { href: "/admin/services", label: "Hizmetler", resource: "services", group: "Satış & Randevu" },
+  { href: "/admin/quotes", label: "Teklifler", resource: "quotes", group: "Satış & Randevu" },
+  { href: "/admin/appointments", label: "Randevular", resource: "appointments", group: "Satış & Randevu" },
+  { href: "/admin/takvim", label: "Takvim", resource: "calendar", group: "Satış & Randevu" },
+  // Hizmet fiyatları teklif ve online randevuda da kullanılır.
+
 ] as const;
 
 // Görünür maddeleri grup başlıklarıyla döner; boş grup (personelde izni

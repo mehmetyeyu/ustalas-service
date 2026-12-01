@@ -175,6 +175,8 @@ export default function HelpPage() {
               <li>&quot;Beni Hatırla&quot; işaretlenmezse oturum kısa sürede kendiliğinden kapanır; işaretlenirse 30 gün açık kalır.</li>
               <li>5 hatalı şifre denemesinde hesap 15 dakika kilitlenir — Yönetici, Kullanıcılar sayfasından kilidi erken açabilir.</li>
               <li>Yönetici girişte doğrudan Sipariş Listesi&apos;ne, Personel ise erişebildiği ilk sayfaya yönlendirilir.</li>
+              <li>Sol menü dört gruptan oluşur: en sık kullanılanlar <b>Operasyon</b>&apos;da (Siparişler, Ürünler, Depolama, Paylaşılan Stok), sonra <b>Cari</b> (Müşteriler, Tedarikçiler, Alış Faturaları), <b>Finans</b> (Kasa, Masraflar, Faturalar, Çalışanlar, Raporlar) ve <b>Satış &amp; Randevu</b> (Teklifler, Randevular, Takvim, Hizmetler). Personel yalnızca izni olan maddeleri görür.</li>
+              <li>Yeni kayıt olduysanız işletme adınızı <b>Ayarlar › Genel Ayarlar › İşletme</b>&apos;den girin; girene kadar panelde bir hatırlatma görünür.</li>
             </List>
           </Section>
 
@@ -270,6 +272,7 @@ export default function HelpPage() {
               <li>Üstteki <b>stok özeti</b> kartları toplam stoğu, mevsimlere göre dağılımı ve stoğu biten kod sayısını gösterir; bir karta tıklanınca liste o mevsime ya da stoğu bitenlere süzülür.</li>
               <li><b>Min. Stok</b> eşiği girilen kodlarda stok rozeti eşiğe inince turuncu, tükenince kırmızı olur.</li>
               <li>Her satırdaki <b>Sipariş</b> düğmesi, o partiyle doldurulmuş Yeni Sipariş ekranını açar.</li>
+              <li>Stok iki yoldan girer: buradan elle (sayım, faturasız giriş) ya da <b>Alış Faturaları</b>&apos;ndan — fatura satırında ürün seçilince miktar o partiye eklenir, alış fiyatı KDV dahil birim maliyet olarak yazılır.</li>
               <li>Stoğu biten bir parti listeden otomatik kalkar, geçmişi &quot;Malzeme Hareketleri&quot; sekmesinde kalır.</li>
               <li>&quot;Stok Girişi&quot; ile mevcut bir partiye miktar eklenir; kod+hafta/yıl+tedarikçi eşleşmezse yeni parti açılır.</li>
               <li>Bir partiyi başka bir partiyle aynı kimliğe getirirseniz iki satır otomatik <b>birleştirilir</b>.</li>
@@ -397,6 +400,7 @@ export default function HelpPage() {
               <li>Sipariş ekranındaki gibi tek formda birden fazla masraf satırı girilip birlikte kaydedilir.</li>
               <li><b>Sabit Giderler</b> — kira gibi her ay tekrar eden giderler için ayrı bir şablon listesi; &quot;Sabit Giderleri Ekle&quot; o ay için henüz girilmemiş şablonları forma hazır satır olarak doldurur, siz onaylayıp kaydedersiniz.</li>
               <li>Ay/yıl seçiciyle geçmiş aylar görüntülenir, ödeme şekline göre kırılım gösterilir.</li>
+              <li>Alış faturasının stok dışı kalemleri (nakliye, sarf malzeme) ve hızlı girilen faturalar burada <b>Alış faturası</b> etiketiyle görünür. Bu satırlar buradan düzenlenmez/silinmez; fatura silinince birlikte gider. Faturanın lastik satırları masraf olmaz (maliyeti satışta sayılır).</li>
             </List>
           </Section>
 
@@ -414,18 +418,20 @@ export default function HelpPage() {
             </List>
           </Section>
 
-          <Section id="kasa" title="Kasa" role="staff" lede="Fiziksel nakit kasa(lar)ınızın kronolojik defteri — nakit sipariş tahsilatları, nakit masraflar, Cari'den nakit tahsilatlar ve elle girilen serbest hareketler tek bir listede, canlı bakiye ile birleşir.">
+          <Section id="kasa" title="Kasa" role="staff" lede="Fiziksel nakit kasa(lar)ınızın kronolojik defteri — nakit sipariş tahsilatları, nakit masraflar, Cari'den nakit tahsilatlar, personel ve tedarikçi ödemeleri ve elle girilen serbest hareketler tek bir listede, canlı bakiye ile birleşir.">
             <List>
               <li>Birden fazla fiziksel kasa tanımlanabilir; her hareketin hangi kasaya ait olduğu izlenir.</li>
               <li>Bir kasa, Nakit dışı bir ödeme tipine (ör. &quot;Garanti Hesap&quot;) bağlanabilir — o tipteki her işlem otomatik o kasaya sayılır.</li>
               <li>Kasalar arası para transferi tek işlemle, dengeli iki satır olarak kaydedilir.</li>
               <li>Döviz tutan bir kasa açılabilir (USD/EUR/GBP); güncel kur elle girilir, TL karşılığı canlı hesaplanır.</li>
+              <li>Tedarikçiye yapılan ödeme &quot;Tedarikçi Ödemesi&quot; olarak düşer, tıklanınca tedarikçi kartı açılır. Alış faturası kasaya dokunmaz (ödenmemiş borçtur); para ödeme girilince çıkar. Mail Order tahsilatı da kasaya girmez — para tedarikçiye gider.</li>
             </List>
           </Section>
 
           <Section id="raporlar" title="Raporlar" role="staff" lede="Ay/yıl bazında Ciro, Maliyet, Masraf ve Kâr grafiği; ödeme tipine göre gelir kırılımı; en çok verilen hizmetler; günlük/haftalık/aylık periyot tablosu.">
             <List>
               <li>Tüm rakamlar hizmetin <b>girildiği</b> tarihe göredir (ödemenin alındığı tarihe göre değil).</li>
+              <li>Tutarlar KDV dahildir: ciro KDV dahil satış, maliyet KDV dahil alış fiyatıdır. Alış faturasının yalnızca stok dışı kalemleri Masraf&apos;a eklenir; lastiğin maliyeti satıldığı ay sayılır.</li>
               <li>Henüz masrafa dönüştürülmemiş aktif sabit gider varsa, o ayın kârının gerçekte daha düşük olabileceğini hatırlatan bir rozet gösterilir.</li>
               <li>&quot;Kasa (Nakit) — Tüm Zamanlar&quot; kartı, ay filtresinden bağımsız, açılıştan bugüne toplam nakit durumunu özetler.</li>
               <li><b>Yıllık Özet</b> sekmesi her ay için Gelir (Ciro − Maliyet), Gider (Masraf) ve Kâr/Zarar gösterir. Kaydedilmemiş aylarda rakamlar sistemden önerilir; Yönetici &quot;Kaydet&quot;e bastığında o ayın rakamı sabitlenir, sonradan veriler değişse de kayıtlı hâli kalır.</li>
