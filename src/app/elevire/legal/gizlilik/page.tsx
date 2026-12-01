@@ -8,7 +8,7 @@ export default function GizlilikPage() {
   return (
     <>
       <h1>Gizlilik Sözleşmesi ve KVKK Aydınlatma Metni</h1>
-      <p className="updated">Son güncelleme: Kasım 2026</p>
+      <p className="updated">Son güncelleme: Aralık 2026</p>
       <h2>1. Veri Sorumlusu</h2>
       <p>
         6698 sayılı Kişisel Verilerin Korunması Kanunu (&ldquo;KVKK&rdquo;) uyarınca veri
@@ -43,7 +43,7 @@ export default function GizlilikPage() {
         getirilmesi amacıyla, KVKK m.5&apos;te belirtilen &ldquo;sözleşmenin kurulması
         ve ifası&rdquo; ve &ldquo;hukuki yükümlülüğün yerine getirilmesi&rdquo; hukuki
         sebeplerine dayanılarak işlenir. Reklam ölçümü amaçlı Meta Pixel
-        çerezleri (bkz. Madde 6) ise yalnızca KVKK m.5/1 uyarınca açık
+        çerezleri (bkz. Madde 7) ise yalnızca KVKK m.5/1 uyarınca açık
         rızanıza dayanılarak kullanılır.
       </p>
 
@@ -69,7 +69,24 @@ export default function GizlilikPage() {
         şartlara uygun şekilde gerçekleştirilir.
       </p>
 
-      <h2>5. Saklama Süresi</h2>
+      <h2>5. Destek Amacıyla Hesap Erişimi</h2>
+      <p>
+        Bir sorunu incelemek ya da destek talebinizi karşılamak için{" "}
+        {"Elevire'nin"} yetkili teknik destek personeli, hesabınızı sizin
+        gördüğünüz şekilde görüntüleyebilir. Bu erişim:
+      </p>
+      <ul>
+        <li>yalnızca destek ve hizmetin güvenliği amacıyla, oturum başına en fazla 10 dakika süreyle yapılır;</li>
+        <li>varsayılan olarak yalnızca görüntülemedir; hesabınızda değişiklik ancak sizin talebiniz ya da destek için zorunlu hâllerde, gerekçesi kaydedilerek yapılır;</li>
+        <li>şifrenizi, kullanıcılarınızı, abonelik ve fatura sağlayıcı ayarlarınızı hiçbir durumda değiştirmez;</li>
+        <li>her seferinde panelinizdeki <strong>Aktivite Geçmişi</strong>&apos;ne kaydedilir; yapılan her işlem &ldquo;destek&rdquo; olarak görünür.</li>
+      </ul>
+      <p>
+        Destek personelinin erişimi iki adımlı doğrulama ile korunur ve
+        erişim kayıtları silinemez.
+      </p>
+
+      <h2>6. Saklama Süresi</h2>
       <p>
         Verileriniz, hesabınız aktif olduğu sürece ve yasal saklama
         yükümlülüklerimizin gerektirdiği süre boyunca saklanır. Hesabınızın
@@ -77,7 +94,7 @@ export default function GizlilikPage() {
         veriler makul bir süre içinde silinir veya anonimleştirilir.
       </p>
 
-      <h2>6. Çerezler</h2>
+      <h2>7. Çerezler</h2>
       <p>
         Hizmetimiz, oturumunuzu açık tutmak (giriş bilgisi) için tek bir
         zorunlu çerez kullanır. Ayrıca tarayıcınızın yerel depolama alanında
@@ -96,10 +113,10 @@ export default function GizlilikPage() {
         geri alabilir, tarayıcınızdan çerezleri silebilirsiniz.
       </p>
 
-      <h2>7. KVKK Kapsamındaki Haklarınız</h2>
+      <h2>8. KVKK Kapsamındaki Haklarınız</h2>
       <p>KVKK m.11 uyarınca; kişisel verinizin işlenip işlenmediğini öğrenme, işlenmişse buna ilişkin bilgi talep etme, işlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, yurt içinde/yurt dışında aktarıldığı üçüncü kişileri bilme, eksik/yanlış işlenmişse düzeltilmesini isteme, silinmesini/yok edilmesini isteme ve bu işlemlerin aktarıldığı üçüncü kişilere bildirilmesini isteme haklarına sahipsiniz.</p>
 
-      <h2>8. Başvuru</h2>
+      <h2>9. Başvuru</h2>
       <p>
         Yukarıdaki haklarınızı kullanmak için{" "}
         <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> adresine

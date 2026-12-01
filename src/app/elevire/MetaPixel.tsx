@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 // tıklayıp tıklamadığını ölçmek için Meta Pixel. KVKK gereği pixel YALNIZCA
 // ziyaretçi çerez bandında açıkça "Kabul Et" derse yüklenir — reddederse ya
 // da hiç seçmezse Meta'ya hiçbir istek gitmez (bkz. gizlilik sözleşmesi
-// Madde 6). NEXT_PUBLIC_META_PIXEL_ID tanımlı değilse (yerel geliştirme)
+// Madde 7). NEXT_PUBLIC_META_PIXEL_ID tanımlı değilse (yerel geliştirme)
 // bileşen hiçbir şey yapmaz.
 //
 // Olaylar:

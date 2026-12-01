@@ -7,7 +7,7 @@ export default function MesafeliSatisSozlesmesiPage() {
   return (
     <>
       <h1>Mesafeli Satış Sözleşmesi</h1>
-      <p className="updated">Son güncelleme: 2026</p>
+      <p className="updated">Son güncelleme: Aralık 2026</p>
 
       <h2>1. Taraflar</h2>
       <p>
@@ -83,6 +83,13 @@ export default function MesafeliSatisSozlesmesiPage() {
         Satıcı’ya bildirir. Abone, hizmeti kullanırken üçüncü kişilerin
         (kendi müşterileri dahil) kişisel verilerini KVKK’ya uygun şekilde
         işlemekle yükümlüdür (bkz. Gizlilik Sözleşmesi Madde 1).
+      </p>
+      <p>
+        Abone, Satıcı’nın yetkili teknik destek personelinin yalnızca destek
+        ve hizmetin güvenliği amacıyla, Gizlilik Sözleşmesi Madde 5’te
+        belirtilen şartlarla (oturum başına en fazla 10 dakika, varsayılan
+        olarak yalnızca görüntüleme, her erişimin Abone’nin panelindeki
+        Aktivite Geçmişi’ne kaydedilmesi) hesaba erişebileceğini kabul eder.
       </p>
 
       <h2>6. Fikri Mülkiyet Hakları</h2>
