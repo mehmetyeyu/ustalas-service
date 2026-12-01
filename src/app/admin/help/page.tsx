@@ -365,6 +365,7 @@ export default function HelpPage() {
               <li>Onaylanan bir randevu tek tıkla <b>&quot;Siparişe Dönüştür&quot;</b> ile Yeni Sipariş akışındaki bir siparişe çevrilir.</li>
               <li>Yeni talep geldiğinde tarayıcı bildirimi alabilir, onaylanan randevularda müşteriye otomatik WhatsApp bildirimi gönderilebilir (kendi WhatsApp Business hesabınızı bağlamanız gerekir).</li>
               <li>Formun görünümü &quot;Randevu Görünümü&quot; sayfasından, kendi web sitenizin diline uyacak şekilde özelleştirilebilir.</li>
+              <li>Randevular sayfasına yalnızca bu formdan gelen talepler düşer. Telefonla alınan randevuyu <b>Takvim</b>&apos;e not olarak girin. Personel için izinler: görüntüle, onayla, sil; Siparişe Dönüştür için ayrıca Siparişler düzenleme izni gerekir.</li>
             </List>
           </Section>
 
@@ -396,7 +397,7 @@ export default function HelpPage() {
               <li>Ödemeler en eski maaş/primden başlayarak düşülür. Vadesi geçmiş kalan <b>Gecikmiş</b>, gelmemiş kalan <b>Ödenecek</b> olarak gösterilir.</li>
               <li>Hatalı bir kayıt Hareketler sekmesinden silinip yeniden girilir. Kayıtları olan çalışan silinmez; ayrılan çalışan <b>Arşivle</b>nir (bakiyesi kapanmamışsa uyarı çıkar). Arşivdekiler listesinden sonradan ödeme girilebilir.</li>
               <li>Raporlar&apos;da personel gideri masrafa eklenir. Genel Ayarlar&apos;daki <b>Maaşı Hakediş Tarihinde Gider Say</b> açıksa (varsayılan) maaş hak edildiği ayın gideri, kapalıysa ödeme yapıldığı günün gideri sayılır.</li>
-              <li>Maaşı Çalışanlar&apos;dan giriyorsanız Masraflar&apos;a ayrıca yazmayın; raporda iki kez gider sayılır. Masraflar&apos;da maaş kategorisiyle kayıt girilince uyarı gösterilir.</li>
+              <li>Maaşı Çalışanlar&apos;dan giriyorsanız Masraflar&apos;a ayrıca yazmayın; raporda iki kez gider sayılır. Masraflar&apos;da maaş kategorisiyle kayıt girilince uyarı gösterilir. Sabit Giderler&apos;de maaş şablonu varsa onu da Pasif Yap&apos;ın; yoksa &quot;Sabit Giderleri Ekle&quot; maaşı her ay yeniden Masraflar&apos;a yazar.</li>
               <li>Çalışanlar yalnızca Yönetici&apos;ye açıktır; personele verilemez. Personel Kasa, Masraflar ve Raporlar&apos;da maaş ödemelerini ve maaş masraflarını kişi adı olmadan &quot;Personel gideri / Personel ödemesi&quot; olarak görür; tutarlar aynıdır, bu satırları değiştiremez.</li>
             </List>
           </Section>
@@ -451,6 +452,7 @@ export default function HelpPage() {
           <Section id="kullanicilar" title="Kullanıcılar" role="admin" lede="Personel hesapları burada açılır ve her birinin hangi sayfalarda ne yapabileceği (görüntüle/ekle/düzenle/sil) tek tek belirlenir.">
             <List>
               <li>Yeni kullanıcı eklerken rol &quot;Personel&quot; seçilirse altında sayfa bazlı izin listesi çıkar — hiçbiri işaretlenmezse o kullanıcı sadece Yeni Sipariş ekranını görür.</li>
+              <li>Kullanıcılar, Genel Ayarlar, Randevu Ayarları/Görünümü ve <b>Çalışanlar</b> (maaş bilgisi) yalnızca Yönetici&apos;ye açıktır; personele izin olarak verilemez.</li>
               <li>Satırdan rol değiştirme, şifre sıfırlama, kullanıcı adı yeniden adlandırma yapılabilir.</li>
               <li>Şüpheli bir durumda &quot;Oturumu Sonlandır&quot; ile o kullanıcının tüm cihazlardaki oturumu anında kapatılır; &quot;Devre Dışı Bırak&quot; ile hesap tamamen askıya alınır (kayıtları silinmez).</li>
               <li>Kendi hesabınız üzerinde bu sayfadan rol/şifre değişikliği veya devre dışı bırakma yapılamaz.</li>
@@ -474,6 +476,7 @@ export default function HelpPage() {
               <li><b>Teklif Numarası Biçimi</b> — Sıralı (T-0001) veya Yıllık (T-2026-0001, her yıl 1&apos;den başlar). Yalnızca yeni teklifler etkilenir.</li>
               <li><b>Stoğumu Diğer Firmalarla Paylaş</b> — Paylaşılan Stok özelliğini açar/kapatır.</li>
               <li><b>Depolama uyarı eşiği</b>, <b>Sipariş Listesi varsayılan tarih filtresi</b>, <b>Müşterileri Otomatik Kaydet</b> gibi küçük davranış ayarları.</li>
+              <li><b>Maaşı Hakediş Tarihinde Gider Say</b> — Çalışanlar&apos;daki maaşın Raporlar&apos;da hangi ayın gideri sayılacağı: açıkken (varsayılan) hak edildiği ay, kapalıyken ödendiği gün (bkz. Çalışanlar).</li>
               <li><b>Firma Kodu</b> — girişte kullanılan 6 haneli kod, salt okunur olarak burada görüntülenir.</li>
             </List>
           </Section>

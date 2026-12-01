@@ -23,6 +23,7 @@ interface ListResponse {
   items: EmployeeRow[];
   totals: { count: number; payable: number; advance: number };
   salary_expense_categories: string[];
+  salary_recurring_templates: string[];
   users: { id: number; username: string }[];
 }
 
@@ -50,10 +51,12 @@ export default function EmployeesPage() {
   const [sort, setSort] = useState<"balance" | "name">("balance");
   const [showForm, setShowForm] = useState(false);
   const [showPayroll, setShowPayroll] = useState(false);
-  const [warningDismissed, setWarningDismissed] = useState(true);
+  // Kapatılan uyarının içeriği saklanır: sonradan yeni bir maaş kategorisi ya
+  // da maaş şablonu çıkarsa uyarı yeniden görünür.
+  const [dismissedSig, setDismissedSig] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
-    try { setWarningDismissed(localStorage.getItem(WARNING_KEY) === "1"); } catch { setWarningDismissed(false); }
+    try { setDismissedSig(localStorage.getItem(WARNING_KEY)); } catch { setDismissedSig(null); }
   }, []);
   // Yazarken her harfte istek atılmasın.
   useEffect(() => {
@@ -63,6 +66,12 @@ export default function EmployeesPage() {
 
   const params = new URLSearchParams({ q, status, sort, ...(archived ? { archived: "1" } : {}) }).toString();
   const { data, isLoading, error } = useEmployeeList<ListResponse>(params, allowed);
+
+  const salaryCategories = data?.salary_expense_categories ?? [];
+  const salaryTemplates = data?.salary_recurring_templates ?? [];
+  const salaryWarningSig = JSON.stringify([salaryCategories, salaryTemplates]);
+  const salaryWarningVisible = dismissedSig !== undefined && (salaryCategories.length > 0 || salaryTemplates.length > 0)
+    && dismissedSig !== salaryWarningSig;
 
   if (!allowed) return null;
   // Kapatılabilir modül (src/lib/modules.ts) — menüde zaten gizli; adres elle açılırsa.
@@ -97,19 +106,29 @@ export default function EmployeesPage() {
         </div>
       </header>
 
-      {!warningDismissed && (data?.salary_expense_categories.length ?? 0) > 0 && (
-        <div role="status" className="mb-4 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <p className="flex-1">
-            Masraflar&apos;da maaş kategorileri var ({data!.salary_expense_categories.join(", ")}). Maaşları artık buradan girin,
-            Masraflar&apos;a ayrıca yazmayın; yoksa raporda iki kez gider sayılır. Eski masraf kayıtlarınız olduğu gibi kalır.
-          </p>
+      {salaryWarningVisible && (
+        <div role="status" className="relative mb-4 rounded-lg border border-amber-200 bg-amber-50 py-3 pl-4 pr-10 text-sm text-amber-800">
           <button
             type="button" aria-label="Uyarıyı kapat"
-            onClick={() => { setWarningDismissed(true); try { localStorage.setItem(WARNING_KEY, "1"); } catch { /* yoksay */ } }}
-            className="shrink-0 font-semibold hover:underline"
+            onClick={() => { setDismissedSig(salaryWarningSig); try { localStorage.setItem(WARNING_KEY, salaryWarningSig); } catch { /* yoksay */ } }}
+            className="absolute right-2 top-2 rounded-md p-1 text-amber-700 hover:bg-amber-100 hover:text-amber-900"
           >
-            Tamam
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
           </button>
+          {salaryCategories.length > 0 && (
+            <p>
+              Masraflar&apos;da maaş kategorileri var ({salaryCategories.join(", ")}). Maaşları artık buradan girin ve
+              Masraflar&apos;a ayrıca yazmayın; yoksa raporda iki kez gider sayılır. Eski masraf kayıtlarınız olduğu gibi kalır.
+            </p>
+          )}
+          {salaryTemplates.length > 0 && (
+            <p className={salaryCategories.length > 0 ? "mt-2" : undefined}>
+              Sabit Giderler&apos;de aktif maaş şablonu var ({salaryTemplates.join(", ")}). Bunları Masraflar → Sabit Giderler&apos;den
+              <b> Pasif Yap</b>ın; yoksa &quot;Sabit Giderleri Ekle&quot; her ay maaşı Masraflar&apos;a yeniden yazar.
+            </p>
+          )}
         </div>
       )}
 

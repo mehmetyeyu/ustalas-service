@@ -585,7 +585,7 @@ The response to the create calls:
 
 | field | type / enum |
 |---|---|
-| external_id | string. **The GİB e-Fatura number** (e.g. `AA02026085416508`). The spec gives no description; [VERIFIED] on staging 2026-11-29: our stored number matched the number in the Paraşüt panel. Right after formalization the sales invoice's `invoice_no` can still be empty, so read the number from here. |
+| external_id | string. **The GİB e-Fatura number** (e.g. `AA02026085416508`). The spec gives no description; [VERIFIED] on staging 2026-11-29: our stored number matched the number in the Paraşüt panel. Right after formalization the sales invoice's `invoice_no` can still be empty, so read the number from here. **Confirmed by Paraşüt support (2026-12-01):** it is the official GİB e-Fatura number, with identical behaviour in staging and production. `invoice_no` is Paraşüt's own internal numbering, unrelated to the GİB number; the two can fill at different times. |
 | uuid | string (ETTN) |
 | env_uuid | string (envelope UUID) |
 | from_address, from_vkn | string |

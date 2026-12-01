@@ -63,6 +63,17 @@ export async function salaryExpenseCategories(tenantId: number, isSalary: (c: st
   return rows.map((r) => r.category).filter(isSalary);
 }
 
+// Aktif sabit gider şablonlarından maaş kategorisindekiler: "Sabit Giderleri
+// Ekle" bunları her ay Masraflar'a yeniden yazar — Çalışanlar'dan da maaş
+// girilirse aynı maaş raporda iki kez gider sayılır. Pasife alınması gerekir.
+export async function salaryRecurringTemplates(tenantId: number, isSalary: (c: string) => boolean): Promise<string[]> {
+  const { rows } = await pool.query<{ category: string }>(
+    "SELECT DISTINCT category FROM recurring_expenses WHERE tenant_id = $1 AND is_active ORDER BY category",
+    [tenantId]
+  );
+  return rows.map((r) => r.category).filter(isSalary);
+}
+
 export const EMPLOYEE_COLUMNS = `id, name, phone, email, tckn, iban, start_date::text AS start_date, end_date::text AS end_date,
   monthly_salary::float AS monthly_salary, salary_due_day, user_id, note, archived_at::text AS archived_at`;
 

@@ -3,7 +3,7 @@ import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { logAudit } from "@/lib/auditLog";
 import { EmployeeInputError, balanceStatus, isSalaryExpenseCategory, validateEmployeeInput } from "@/lib/employees";
-import { EMPLOYEE_COLUMNS, employeesGuard, loadEntries, salaryExpenseCategories, summariesByEmployee, userBelongsToTenant } from "@/lib/employeesServer";
+import { EMPLOYEE_COLUMNS, employeesGuard, loadEntries, salaryExpenseCategories, salaryRecurringTemplates, summariesByEmployee, userBelongsToTenant } from "@/lib/employeesServer";
 
 // Çalışanlar listesi (bkz. docs/calisanlar-tasarim.md §5.1). Firma başına
 // 10–30 çalışan beklenir — sayfalama yok; arama/filtre/sıralama sunucuda.
@@ -33,9 +33,10 @@ export async function GET(request: NextRequest) {
       params.push(`%${escaped}%`);
       where += ` AND (LOWER(name) LIKE $2 OR LOWER(COALESCE(email, '')) LIKE $2 OR REPLACE(COALESCE(phone, ''), ' ', '') LIKE REPLACE($2, ' ', ''))`;
     }
-    const [{ rows: employees }, categories, users] = await Promise.all([
+    const [{ rows: employees }, categories, recurringTemplates, users] = await Promise.all([
       pool.query(`SELECT ${EMPLOYEE_COLUMNS} FROM employees WHERE ${where}`, params),
       salaryExpenseCategories(tenantId, isSalaryExpenseCategory),
+      salaryRecurringTemplates(tenantId, isSalaryExpenseCategory),
       // Yeni çalışan formundaki "Panel kullanıcısı" seçimi için.
       pool.query<{ id: number; username: string }>("SELECT id, username FROM users WHERE tenant_id = $1 AND is_active ORDER BY username", [tenantId]),
     ]);
@@ -63,6 +64,7 @@ export async function GET(request: NextRequest) {
       items,
       totals: { count: items.length, payable: Math.round(totals.payable * 100) / 100, advance: Math.round(totals.advance * 100) / 100 },
       salary_expense_categories: categories,
+      salary_recurring_templates: recurringTemplates,
       users: users.rows,
     });
   } catch (error) {
