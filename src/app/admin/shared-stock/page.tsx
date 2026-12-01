@@ -110,13 +110,11 @@ export default function SharedStockPage() {
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-4 flex-wrap mb-1">
+      <div className="flex items-start justify-between gap-4 flex-wrap mb-5">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Paylaşılan Stok</h1>
-          <p className="text-sm text-gray-500 mt-1 max-w-xl">
-            Stok paylaşımını açan diğer firmaların ürünlerinde arama yapın. Aynı ürün kodu tek satırda,
-            her firmanın stoğu kendi sütununda görünür. Yalnızca ürün kodu, marka, model, ebat, mevsim, üretim haftası/yılı ve adet
-            paylaşılır — fiyat ve tedarikçi paylaşılmaz.
+          <p className="text-sm text-gray-500 mt-1">
+            Paylaşıma açık firmaların stoğu. Fiyat ve tedarikçi paylaşılmaz.
           </p>
         </div>
       </div>

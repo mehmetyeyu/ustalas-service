@@ -315,7 +315,7 @@ export default function HelpPage() {
           <Section id="paylasilan-stok" title="Paylaşılan Stok" role="staff" lede="Aradığınız ebat kendi stoğunuzda yoksa, aynı ağdaki ve bu özelliği açmış diğer firmaların stok özetini görebilirsiniz — karşılıklı, isteğe bağlı bir özelliktir.">
             <List>
               <li>Yalnızca siz de <b>Ayarlar</b>&apos;dan bu özelliği açtıysanız, başka firmaların stoğu görünür (karşılıklılık şarttır).</li>
-              <li>Yalnızca Marka/Ebat/Mevsim/Stok Miktarı paylaşılır — fiyat, tedarikçi ve kendi ürün kodunuz asla görünmez.</li>
+              <li>Yalnızca ürün kodu, marka, model, ebat, mevsim, üretim haftası/yılı ve adet paylaşılır — fiyat ve tedarikçi asla görünmez. Aynı ürün kodu tek satırda, her firmanın stoğu kendi sütununda gösterilir.</li>
               <li>Eşleşme fiyat değil, &quot;kimde bu ebat var&quot; sorusuna hızlı bir teyit içindir; alışveriş yine kendi aranızda, panel dışında yürütülür.</li>
             </List>
           </Section>

@@ -86,7 +86,7 @@ export default function EmployeesPage() {
   }
 
   return (
-    <div className="max-w-5xl">
+    <div>
       <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-v2-fg">Çalışanlar</h1>

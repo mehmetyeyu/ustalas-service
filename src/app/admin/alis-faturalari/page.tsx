@@ -41,7 +41,7 @@ export default function PurchaseBillsPage() {
   const sum = items.reduce((t, b) => ({ gross: t.gross + b.gross_total, vat: t.vat + b.vat_total }), { gross: 0, vat: 0 });
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-v2-fg">Alış Faturaları</h1>
