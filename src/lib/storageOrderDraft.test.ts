@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildTireDraft, type OrderDraftLine } from "./storageOrderDraft";
+import { buildTireDraft, tireSizeOnly, type OrderDraftLine } from "./storageOrderDraft";
 
 const line = (v: Partial<OrderDraftLine>): OrderDraftLine => ({
   service_name: "Lastik Satışı", tracks_size: true, quantity: 4, size_desc: "205/55R16", product_type: "Lastik", season: "Kış", ...v,
@@ -35,5 +35,26 @@ describe("buildTireDraft", () => {
   });
   it("aracı getiren açıklamaya yazılır", () => {
     expect(buildTireDraft([line({})], " Ali Veli ").aciklama).toBe("Aracı getiren: Ali Veli");
+  });
+  it("ebata satılan lastiğin endeksi ve modeli taşınmaz", () => {
+    expect(buildTireDraft([line({ size_desc: "235/50R19 103V Powery Winter" })], null).ebat).toBe("235/50R19");
+    expect(buildTireDraft([line({ size_desc: "205/55R16 Pirelli" }), line({ size_desc: "205/55R16 91H" })], null).ebat).toBe("205/55R16");
+  });
+});
+
+describe("tireSizeOnly", () => {
+  it("yaygın ölçü yazımları", () => {
+    expect(tireSizeOnly("235/50R19")).toBe("235/50R19");
+    expect(tireSizeOnly(" 205/55 R16 91V ")).toBe("205/55 R16");
+    expect(tireSizeOnly("225/40ZR18 92Y XL")).toBe("225/40ZR18");
+    expect(tireSizeOnly("215/65r16c 109/107T")).toBe("215/65R16C");
+    expect(tireSizeOnly("7.50R16 LT")).toBe("7.50R16");
+    expect(tireSizeOnly("31x10.50R15")).toBe("31X10.50R15");
+  });
+  it("ölçü tanınmazsa null", () => {
+    expect(tireSizeOnly("Powery Winter")).toBeNull();
+    expect(tireSizeOnly("")).toBeNull();
+    expect(tireSizeOnly(null)).toBeNull();
+    expect(tireSizeOnly("235/50R191")).toBeNull();
   });
 });

@@ -55,7 +55,18 @@ function storageMevsim(season: string | null): string | null {
   return null;
 }
 
-// Adet = satılan lastik (yoksa 4); ebat ve mevsim yalnızca tüm satırlar aynıysa
+// Siparişteki ebat satırına çoğu zaman satılan lastiğin endeksi ve modeli de
+// yazılır ("235/50R19 103V Powery Winter"). Depoya çıkan lastik girer; ondan
+// yalnızca ölçü taşınır (Ustalas, sipariş #3112). Ölçü tanınmazsa boş — yanlış
+// bilgi yerine kullanıcı yazar.
+const SIZE_RE = /^\s*(\d{1,3}(?:[.,]\d{1,2})?(?:\s*[/xX]\s*\d{1,3}(?:[.,]\d{1,2})?)?\s*(?:Z?R|-)\s*\d{2}(?:[.,]\d)?C?)(?![0-9A-Za-z])/i;
+
+export function tireSizeOnly(sizeDesc: string | null): string | null {
+  const m = sizeDesc ? SIZE_RE.exec(sizeDesc) : null;
+  return m ? m[1].replace(/\s+/g, " ").trim().toLocaleUpperCase("tr-TR") : null;
+}
+
+// Adet = satılan lastik (yoksa 4); ebat (yalnızca ölçü) ve mevsim yalnızca tüm satırlar aynıysa
 // doldurulur — farklıysa yanlış varsayım yerine boş bırakılır.
 export function buildTireDraft(lines: OrderDraftLine[], driverName: string | null): OrderTireDraft {
   const tires = lines.filter(isTireLine);
@@ -66,7 +77,7 @@ export function buildTireDraft(lines: OrderDraftLine[], driverName: string | nul
   };
   return {
     adet: total > 0 ? Math.min(total, MAX_ADET) : DEFAULT_ADET,
-    ebat: only(tires.map((l) => l.size_desc?.trim() || null)) ?? "",
+    ebat: only(tires.map((l) => tireSizeOnly(l.size_desc))) ?? "",
     mevsim: oppositeMevsim(only(tires.map((l) => storageMevsim(l.season)))),
     aciklama: driverName?.trim() ? `Aracı getiren: ${driverName.trim()}` : "",
   };
