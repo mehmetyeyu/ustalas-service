@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { cancelSubscription } from "@/lib/iyzico";
+import { del } from "@vercel/blob";
 import { TENANT_ID_TABLES_IN_DELETE_ORDER } from "@/lib/tenantDeletion";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 import { invalidBody, readJson } from "@/lib/apiBody";
@@ -65,8 +66,8 @@ export async function DELETE(
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      const existing = await client.query<{ name: string; billing_subscription_ref: string | null; billing_cancel_at_period_end: boolean }>(
-        "SELECT name, billing_subscription_ref, billing_cancel_at_period_end FROM tenants WHERE id = $1 AND is_platform = false FOR UPDATE",
+      const existing = await client.query<{ name: string; billing_subscription_ref: string | null; billing_cancel_at_period_end: boolean; logo_url: string | null; panel_logo_url: string | null; stamp_url: string | null }>(
+        "SELECT name, billing_subscription_ref, billing_cancel_at_period_end, logo_url, panel_logo_url, stamp_url FROM tenants WHERE id = $1 AND is_platform = false FOR UPDATE",
         [id]
       );
       if (existing.rows.length === 0) {
@@ -107,7 +108,16 @@ export async function DELETE(
       await client.query("DELETE FROM tenants WHERE id = $1", [id]);
 
       await client.query("COMMIT");
-      return NextResponse.json({ success: true });
+      // Logo / panel logosu / kaşe Vercel Blob'da herkese açık adreslerde
+      // duruyor (bkz. /api/company-info/assets); kaşe görseli ortada kalmasın.
+      // Yalnızca firmanın kaydındaki adresler silinir — önek (company/<id>/)
+      // ile toplu silme, dev ve canlı aynı Blob deposunu paylaşırsa çakışan
+      // firma numarasında başka firmanın dosyasını silebilirdi. Logo
+      // değiştirilirken eskisi zaten silinir. Başarısızlık silmeyi geri almaz
+      // (veri zaten gitti), loglanır.
+      const row = existing.rows[0];
+      const blobsDeleted = await deleteTenantBlobs(Number(id), [row.logo_url, row.panel_logo_url, row.stamp_url]);
+      return NextResponse.json({ success: true, blobs_deleted: blobsDeleted });
     } catch (err) {
       await client.query("ROLLBACK");
       throw err;
@@ -117,5 +127,18 @@ export async function DELETE(
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Sunucu hatası." }, { status: 500 });
+  }
+}
+
+async function deleteTenantBlobs(tenantId: number, urls: (string | null)[]): Promise<number | null> {
+  const targets = urls.filter((u): u is string => !!u && u.includes(".blob.vercel-storage.com/"));
+  if (targets.length === 0) return 0;
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return null;
+  try {
+    await del(targets);
+    return targets.length;
+  } catch (error) {
+    console.error("Süper admin firma silme — Blob dosyaları silinemedi:", { tenantId, urls: targets, error });
+    return null;
   }
 }
