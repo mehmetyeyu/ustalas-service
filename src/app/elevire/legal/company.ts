@@ -12,6 +12,6 @@ export const COMPANY = {
   mersisNo: "0949084999300001",
   kep: "yerdenyuksek@hs01.kep.tr",
   email: "info@yeyu.co",
-  telefon: "0534 456 70 52",
+  telefon: "0553 577 95 59",
   urunAdi: "Elevire",
 } as const;
