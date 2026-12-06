@@ -187,6 +187,11 @@ export async function middleware(request: NextRequest) {
     ) {
       return NextResponse.redirect(new URL("/admin/billing", request.url));
     }
+    // "/admin"ın kendi sayfası yok (404) — masaüstü kısayolunun açılış adresi
+    // (src/app/manifest.ts) ve elle yazanlar girişteki varsayılan sayfaya gider.
+    if (pathname === "/admin" || pathname === "/admin/") {
+      return NextResponse.redirect(new URL(getDefaultAdminPath(freshUser) ?? "/", request.url));
+    }
     if (freshUser.role === "admin") return NextResponse.next();
     if (!canAccessPath(freshUser, pathname)) return NextResponse.redirect(new URL("/", request.url));
     return NextResponse.next();
