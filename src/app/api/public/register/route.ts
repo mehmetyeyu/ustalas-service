@@ -10,14 +10,19 @@ import { welcomeEmail } from "@/lib/email/templates";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { getClientIp } from "@/lib/clientIp";
 import { invalidBody, readJson } from "@/lib/apiBody";
+import { findExistingSignup, sendAccountRecoveryMail } from "@/lib/accountRecovery";
 
 
 // Elevire landing'deki "Ücretsiz Hesap Oluştur" (bkz. src/app/kayit/page.tsx)
 // — kendi kendine kayıt, auth gerektirmeyen public bir uç (src/app/api/public/
-// randevu/ ile aynı konvansiyon). E-posta/telefon doğrulaması YOK, captcha/
+// randevu/ ile aynı konvansiyon). Aynı e-posta/telefonla ikinci hesap açılmaz
+// (bkz. findExistingSignup). E-posta/telefon doğrulaması YOK, captcha/
 // rate-limit YOK — düşük trafikli ilk sürüm için bilinçli olarak kapsam dışı
 // bırakıldı (bkz. plan). Kullanıcı adı olarak e-posta kullanılır — yeni
 // tenant'ta başka kullanıcı olmadığından çakışma imkânsız.
+const EXISTING_ACCOUNT_MESSAGE =
+  "Bu e-posta veya telefonla açılmış bir hesabınız zaten var. Firma Kodunuz ve şifre yenileme bağlantınız hesabın kayıtlı e-posta adresine gönderildi.";
+
 export async function POST(request: NextRequest) {
   try {
     const reqBody = await readJson(request);
@@ -57,6 +62,18 @@ export async function POST(request: NextRequest) {
     // Bot koruması en son, tüm ucuz kontrollerden sonra (Cloudflare'a gidiş-dönüş).
     if (!(await verifyTurnstile(turnstileToken, getClientIp(request)))) {
       return NextResponse.json({ error: "Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin." }, { status: 400 });
+    }
+
+    // Mükerrer hesap: bu e-posta/telefonla aktif bir firma varsa yenisi
+    // açılmaz, Firma Kodu + şifre linki kayıtlı adrese gider (bkz.
+    // src/lib/accountRecovery.ts). Turnstile'dan SONRA — captcha'sız bir
+    // "bu numara kayıtlı mı" sorgu ucu olmasın.
+    const existing = await findExistingSignup(emailTrimmed, normalizedPhone);
+    if (existing.exists) {
+      after(async () => {
+        for (const to of existing.recipients) await sendAccountRecoveryMail(to).catch((err) => console.error(err));
+      });
+      return NextResponse.json({ error: EXISTING_ACCOUNT_MESSAGE, existingAccount: true }, { status: 409 });
     }
 
     // İşletme Adı kayıtta sorulmaz, panelden girilir (bkz. src/lib/businessName.ts).

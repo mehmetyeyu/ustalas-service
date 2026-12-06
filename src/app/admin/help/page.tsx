@@ -172,11 +172,12 @@ export default function HelpPage() {
             <List>
               <li>Giriş ekranında <b>Firma Kodu</b> + kullanıcı adı/e-posta + şifre istenir. Firma Kodu kayıttan sonra gelen hoş geldin e-postasında ve Genel Ayarlar&apos;da yazar.</li>
               <li>Şifrenizi ya da Firma Kodunuzu unuttuysanız giriş ekranındaki <b>Şifremi veya Firma Kodumu unuttum</b> bağlantısına e-postanızı yazın: Firma Kodunuz ve 1 saat geçerli bir yeni şifre linki gelir. Personelin şifresini Yönetici, Kullanıcılar sayfasından sıfırlar.</li>
+              <li>Aynı e-posta veya telefonla ikinci kez kayıt olunamaz: kayıt ekranı yeni hesap açmak yerine mevcut hesabın Firma Kodunu ve şifre linkini kayıtlı e-postanıza gönderir.</li>
               <li>&quot;Beni Hatırla&quot; işaretlenmezse oturum kısa sürede kendiliğinden kapanır; işaretlenirse 30 gün açık kalır.</li>
               <li>5 hatalı şifre denemesinde hesap 15 dakika kilitlenir — Yönetici, Kullanıcılar sayfasından kilidi erken açabilir.</li>
               <li>Yönetici girişte doğrudan Sipariş Listesi&apos;ne, Personel ise erişebildiği ilk sayfaya yönlendirilir.</li>
-              <li>Sol menü dört gruptan oluşur: en sık kullanılanlar <b>Operasyon</b>&apos;da (Siparişler, Ürünler, Depolama, Paylaşılan Stok), sonra <b>Cari</b> (Müşteriler, Tedarikçiler, Alış Faturaları), <b>Finans</b> (Kasa, Masraflar, Faturalar, Çalışanlar, Raporlar) ve <b>Satış &amp; Randevu</b> (Teklifler, Randevular, Takvim, Hizmetler). Personel yalnızca izni olan maddeleri görür.</li>
               <li><b>Masaüstüne / ana ekrana ekleme:</b> Chrome&apos;da adres çubuğundaki <b>Yükle</b> simgesi ya da <b>⋮ › Yayınla, kaydet ve paylaş › Uygulamayı yükle</b>; Edge&apos;de <b>… › Uygulamalar › Bu siteyi uygulama olarak yükle</b>. Panel Elevire simgesiyle ayrı pencerede açılır. Telefonda Android Chrome&apos;da <b>⋮ › Ana ekrana ekle</b>, iPhone Safari&apos;de <b>Paylaş › Ana Ekrana Ekle</b>.</li>
+              <li>Sol menü dört gruptan oluşur: en sık kullanılanlar <b>Operasyon</b>&apos;da (Siparişler, Ürünler, Depolama, Paylaşılan Stok), sonra <b>Cari</b> (Müşteriler, Tedarikçiler, Alış Faturaları), <b>Finans</b> (Kasa, Masraflar, Faturalar, Çalışanlar, Raporlar) ve <b>Satış &amp; Randevu</b> (Teklifler, Randevular, Takvim, Hizmetler). Personel yalnızca izni olan maddeleri görür.</li>
               <li>Yeni kayıt olduysanız işletme adınızı <b>Ayarlar › Genel Ayarlar › İşletme</b>&apos;den girin; girene kadar panelde bir hatırlatma görünür.</li>
             </List>
           </Section>

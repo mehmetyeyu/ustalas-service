@@ -580,6 +580,10 @@ html[data-ui]:has(.ev) body, html[data-ui]:has(.ev) body.bg-gray-50 { background
 .ev .turnstile-note { grid-column: 1 / -1; margin: 0; color: #f87171; font-size: 14px; line-height: 21px; }
 .ev .signup-form .auth-link { grid-column: 1 / -1; justify-self: center; color: var(--muted); font-size: 14px; line-height: 21px; text-decoration: underline; text-decoration-color: rgba(255,255,255,.25); text-underline-offset: 3px; }
 .ev .signup-form .auth-link:hover { color: var(--fg); }
+.ev .existing-account { margin: 0 0 24px; padding: 16px 18px; border: 1px solid rgba(251,191,36,.45); border-radius: 12px; background: rgba(251,191,36,.08); color: var(--fg); font-size: 15px; line-height: 23px; display: grid; gap: 8px; }
+.ev .existing-account p { margin: 0; }
+.ev .existing-account p + p { color: var(--muted); font-size: 14px; }
+.ev .existing-account .btn { justify-self: start; margin-top: 6px; }
 .ev .auth-note { margin-top: 20px; color: var(--muted); font-size: 15px; line-height: 23px; }
 .ev .signup-form .btn:disabled { opacity: .45; box-shadow: none; transform: none; cursor: not-allowed; }
 

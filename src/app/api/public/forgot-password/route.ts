@@ -1,15 +1,9 @@
 import { NextRequest, NextResponse, after } from "next/server";
-import { createHash, randomBytes } from "node:crypto";
-import pool from "@/lib/db";
-import { sendEmail } from "@/lib/email/send";
 import { isValidEmail } from "@/lib/email/validate";
-import { resetPasswordEmail, type ResetAccount } from "@/lib/email/templates";
-import { forgotPasswordPerEmailRateLimit, isRateLimited } from "@/lib/rateLimit";
+import { sendAccountRecoveryMail } from "@/lib/accountRecovery";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { getClientIp } from "@/lib/clientIp";
 import { invalidBody, readJson } from "@/lib/apiBody";
-
-const TOKEN_TTL_MINUTES = 60;
 
 // Giriş sayfasındaki "Şifremi unuttum". Yalnızca kullanıcı adı bu e-posta
 // olan hesaplarla eşleşir (/kayit'ta kullanıcı adı e-postadır). Firmanın
@@ -39,37 +33,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Güvenlik doğrulaması başarısız. Sayfayı yenileyip tekrar deneyin." }, { status: 400 });
     }
 
-    after(() => sendResetMail(emailTrimmed).catch((err) => console.error(err)));
+    after(() => sendAccountRecoveryMail(emailTrimmed).catch((err) => console.error(err)));
     return ok;
   } catch (error) {
     console.error(error);
     return ok;
   }
-}
-
-async function sendResetMail(emailTrimmed: string): Promise<void> {
-  if (await isRateLimited(forgotPasswordPerEmailRateLimit, emailTrimmed.toLowerCase())) return;
-  const { rows } = await pool.query<{ id: number; username: string; code: string; business_name: string }>(
-    `SELECT u.id, u.username, t.code, t.name AS business_name
-     FROM users u
-     JOIN tenants t ON t.id = u.tenant_id
-     WHERE u.is_active AND t.is_active AND u.role <> 'super_admin'
-       AND LOWER(u.username) = LOWER($1)
-     ORDER BY u.id
-     LIMIT 10`,
-    [emailTrimmed]
-  );
-  if (rows.length === 0) return;
-
-  const accounts: ResetAccount[] = [];
-  for (const r of rows) {
-    const token = randomBytes(32).toString("base64url");
-    await pool.query(
-      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
-       VALUES ($1, $2, NOW() + make_interval(mins => $3))`,
-      [r.id, createHash("sha256").update(token).digest("hex"), TOKEN_TTL_MINUTES]
-    );
-    accounts.push({ businessName: r.business_name, code: r.code, username: r.username, token });
-  }
-  await sendEmail(resetPasswordEmail({ to: emailTrimmed, accounts }));
 }

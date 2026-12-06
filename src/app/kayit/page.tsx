@@ -19,6 +19,8 @@ export default function RegisterPage() {
   const [turnstileToken, setTurnstileToken] = useState("");
   const turnstile = useRef<TurnstileHandle>(null);
   const [turnstileFailed, setTurnstileFailed] = useState(false);
+  // Bu e-posta/telefonla zaten hesap var — toast kısa kalıyor, kalıcı kutu + giriş linki.
+  const [existingMsg, setExistingMsg] = useState("");
   // Bot doğrulaması arka planda sürüyor (token henüz yok, hata da yok).
   const verifying = !!TURNSTILE_SITE_KEY && !turnstileToken && !turnstileFailed;
 
@@ -36,6 +38,11 @@ export default function RegisterPage() {
         body: JSON.stringify({ email, phone, password, acceptedPrivacyPolicy, turnstileToken }),
       });
       const data = await res.json();
+      if (data.existingAccount) {
+        setExistingMsg(data.error);
+        turnstile.current?.reset();
+        return;
+      }
       if (!res.ok) throw new Error(data.error || "Kayıt başarısız.");
       await trackMetaEvent("CompleteRegistration");
       window.location.href = "/admin/orders";
@@ -52,6 +59,14 @@ export default function RegisterPage() {
       <MetaPixel />
       <h1>Ücretsiz hesap oluştur</h1>
       <p className="sub">Kredi kartı gerekmez, hemen kullanmaya başla.</p>
+
+      {existingMsg && (
+        <div className="existing-account" role="alert">
+          <p>{existingMsg}</p>
+          <p>E-posta birkaç dakika içinde gelmezse spam klasörüne bakın.</p>
+          <a href="/admin/login" className="btn btn-primary">Giriş yap</a>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="signup-form">
         {/* İşletme Adı ve Ad Soyad kayıtta sorulmaz — form kısa kalsın;
