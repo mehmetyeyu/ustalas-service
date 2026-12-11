@@ -7,6 +7,7 @@ import { upsertDirectoryNames } from "@/lib/directories";
 import { hasPermission } from "@/lib/permissions";
 import { getAutoRegisterCustomers, getCustomOrderNoEnabled } from "@/lib/settings";
 import { invalidBody, readJson } from "@/lib/apiBody";
+import { PRODUCT_NODATE_CONFLICT } from "@/lib/productConflict";
 
 const MAX_BATCH_SIZE = 20;
 
@@ -82,7 +83,7 @@ export async function POST(request: NextRequest) {
           const result = await client.query(
             `INSERT INTO products (tenant_id, code, size_desc, supplier, stock_qty)
              VALUES ($1, $2, $3, $4, 0)
-             ON CONFLICT (tenant_id, code) WHERE production_year IS NULL DO NOTHING
+             ${PRODUCT_NODATE_CONFLICT} DO NOTHING
              RETURNING id`,
             [user.tenantId, code, info.size_desc, info.supplier]
           );

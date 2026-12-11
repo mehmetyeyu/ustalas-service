@@ -5,8 +5,12 @@ import { hasPermission } from "@/lib/permissions";
 import { ParsedProductRow } from "@/lib/productsExcel";
 import { upsertDirectoryNames } from "@/lib/directories";
 import { invalidBody, readJson } from "@/lib/apiBody";
+import { PRODUCT_DATED_CONFLICT, PRODUCT_NODATE_CONFLICT } from "@/lib/productConflict";
 
 const MAX_BATCH_SIZE = 200;
+
+// Dosyada Konum sütunu yok: satırlar konumsuz (NULL) partiye yazılır ya da
+// onu günceller (çakışma hedefleri: src/lib/productConflict.ts).
 
 // Üretim Haftası/Yılı olan satırlar: belirli bir partiyi hedefler, tüm alanlar
 // (Dışa Aktar'dan düzenlenip geri yüklenen tam veri olduğu varsayılarak) olduğu
@@ -25,7 +29,7 @@ async function upsertDatedBatches(tenantId: number, rows: ParsedProductRow[]) {
   await pool.query(
     `INSERT INTO products (tenant_id, code, brand, size_desc, season, supplier, production_week, production_year, purchase_price, sale_price, stock_qty)
      VALUES ${placeholders.join(",")}
-     ON CONFLICT (tenant_id, code, production_year, production_week, COALESCE(supplier, '')) WHERE production_year IS NOT NULL DO UPDATE SET
+     ${PRODUCT_DATED_CONFLICT} DO UPDATE SET
        brand=EXCLUDED.brand, size_desc=EXCLUDED.size_desc, season=EXCLUDED.season,
        supplier=EXCLUDED.supplier, purchase_price=EXCLUDED.purchase_price, sale_price=EXCLUDED.sale_price,
        stock_qty=EXCLUDED.stock_qty, updated_at=CURRENT_TIMESTAMP`,
@@ -50,7 +54,7 @@ async function upsertBaseRows(tenantId: number, rows: ParsedProductRow[]) {
   await pool.query(
     `INSERT INTO products (tenant_id, code, brand, size_desc, season, supplier, production_week, production_year, purchase_price, sale_price, stock_qty)
      VALUES ${placeholders.join(",")}
-     ON CONFLICT (tenant_id, code) WHERE production_year IS NULL DO UPDATE SET
+     ${PRODUCT_NODATE_CONFLICT} DO UPDATE SET
        brand=EXCLUDED.brand, size_desc=EXCLUDED.size_desc, stock_qty=EXCLUDED.stock_qty,
        season=COALESCE(EXCLUDED.season, products.season),
        supplier=COALESCE(EXCLUDED.supplier, products.supplier),

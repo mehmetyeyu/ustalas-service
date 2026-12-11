@@ -8,6 +8,7 @@ import { escapeLike } from "@/lib/sqlSafety";
 import { syncMinStockThreshold } from "@/lib/productStock";
 import { toNullableNumber, toNullableText } from "@/lib/formValues";
 import { invalidBody, readJson } from "@/lib/apiBody";
+import { PRODUCT_DATED_CONFLICT, PRODUCT_NODATE_CONFLICT } from "@/lib/productConflict";
 
 // Liste Kod bazında GRUPLANIR: her Ürün Kodu tek bir kart/satır, altında farklı
 // Üretim Tarihli partiler (batches) yer alır. Sayfalama grup (distinct kod)
@@ -300,8 +301,8 @@ export async function POST(request: NextRequest) {
     ];
 
     const conflictClause = isDated
-      ? `ON CONFLICT (tenant_id, code, production_year, production_week, COALESCE(supplier, ''), COALESCE(location, '')) WHERE production_year IS NOT NULL`
-      : `ON CONFLICT (tenant_id, code, COALESCE(location, '')) WHERE production_year IS NULL`;
+      ? PRODUCT_DATED_CONFLICT
+      : PRODUCT_NODATE_CONFLICT;
 
     const result = await pool.query(
       `INSERT INTO products (tenant_id, code, brand, size_desc, season, supplier, production_week, production_year, purchase_price, sale_price, stock_qty, location, barcode, product_type, width_mm, profile_pct, rim_diameter, tread_depth_mm, model_name, load_speed_index, eu_fuel_class, eu_wet_grip_class, eu_noise_db, eu_noise_class, rim_size, pcd, offset_et, min_stock_threshold)
