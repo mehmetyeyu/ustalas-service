@@ -61,44 +61,60 @@ export async function POST(request: NextRequest) {
     // storage tablosunda UNIQUE(plate, mevsim) kısıtı bilinçli olarak yok
     // (bkz. database/schema.sql) — teslim edilmiş eski bir kayıtla aynı
     // plaka+mevsim çifti tekrar (yeni bir dönem olarak) açılabilsin diye.
-    // Bu yüzden burada da route.ts POST'taki aynı uygulama-katmanı deseni
-    // kullanılır: sadece AKTİF (teslim_edildi=false) aynı plaka+mevsim
-    // kaydı güncellenir, yoksa yeni kayıt eklenir. Mevsimsiz satırlar hiç
-    // eşleştirilmez, her biri her zaman yeni kayıt olarak eklenir.
-
-    // Aynı istekte aynı plaka+mevsim iki kez gelirse (mevsimli satırlarda)
-    // son kaydı tut — products/import'taki aynı desen.
-    const dedupedByKey = new Map<string, ParsedStorageRow>();
-    const withoutMevsim: ParsedStorageRow[] = [];
-    for (const r of parsedRows) {
-      if (r.mevsim) dedupedByKey.set(`${r.plate}|${r.mevsim}`, r);
-      else withoutMevsim.push(r);
-    }
-    const dedupedRows = [...Array.from(dedupedByKey.values()), ...withoutMevsim];
-
+    // Eşleştirme yalnızca AKTİF (teslim_edildi=false) kayıtlarla yapılır:
+    //  1) Depo No dolu ve o numaralı aktif kaydın plakası aynıysa → o kayıt
+    //     (Dışa Aktar dosyası olduğu gibi geri yüklenince her satır kendi
+    //     kaydını bulur — mevsimsiz kayıtlar dahil).
+    //  2) Depo No başka plakalı aktif bir kayıttaysa → hata (yanlış numara).
+    //  3) Yoksa aynı plaka+mevsim → o kayıt; mevsimsizse yeni kayıt.
+    // Plaka karşılaştırması boşluk/büyük-küçük harf farkını önemsemez.
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
 
-      const withMevsim = dedupedRows.filter((r) => r.mevsim);
-      const existingMap = new Map<string, number>();
-      if (withMevsim.length > 0) {
-        const existing = await client.query<{ id: number; plate: string; mevsim: string }>(
-          `SELECT s.id, s.plate, s.mevsim FROM storage s
-           JOIN unnest($2::varchar[], $3::varchar[]) AS v(plate, mevsim) ON s.plate = v.plate AND s.mevsim = v.mevsim
-           WHERE s.teslim_edildi = false AND s.tenant_id = $1`,
-          [user.tenantId, withMevsim.map((r) => r.plate), withMevsim.map((r) => r.mevsim)]
-        );
-        for (const row of existing.rows) existingMap.set(`${row.plate}|${row.mevsim}`, row.id);
+      const active = await client.query<{ id: number; plate: string; mevsim: string | null; depo_no: number | null }>(
+        "SELECT id, plate, mevsim, depo_no FROM storage WHERE tenant_id = $1 AND teslim_edildi = false",
+        [user.tenantId]
+      );
+      const byDepo = new Map<number, { id: number; plate: string }>();
+      const byPlateMevsim = new Map<string, number>();
+      for (const row of active.rows) {
+        if (row.depo_no != null) byDepo.set(row.depo_no, row);
+        if (row.mevsim) byPlateMevsim.set(`${normalizePlate(row.plate)}|${row.mevsim}`, row.id);
       }
 
-      const toUpdate: (ParsedStorageRow & { id: number })[] = [];
-      const toInsert: ParsedStorageRow[] = [];
-      for (const r of dedupedRows) {
-        const id = r.mevsim ? existingMap.get(`${r.plate}|${r.mevsim}`) : undefined;
-        if (id) toUpdate.push({ ...r, id });
-        else toInsert.push(r);
+      const updatesById = new Map<number, ParsedStorageRow & { id: number }>();
+      const insertsByKey = new Map<string, ParsedStorageRow>();
+      const insertsNoKey: ParsedStorageRow[] = [];
+      const conflicts: string[] = [];
+      for (const r of parsedRows) {
+        const plateKey = normalizePlate(r.plate);
+        let id: number | undefined;
+        if (r.depo_no != null) {
+          const holder = byDepo.get(r.depo_no);
+          if (holder && normalizePlate(holder.plate) === plateKey) id = holder.id;
+          else if (holder) {
+            conflicts.push(`${r.plate}: Depo No ${r.depo_no} aktif başka bir kayıtta (${holder.plate}) kullanılıyor.`);
+            continue;
+          }
+        }
+        if (id == null && r.mevsim) id = byPlateMevsim.get(`${plateKey}|${r.mevsim}`);
+        // Aynı kayda/anahtara dosyada iki satır denk gelirse son satır geçerli.
+        if (id != null) updatesById.set(id, { ...r, id });
+        else if (r.mevsim) insertsByKey.set(`${plateKey}|${r.mevsim}`, r);
+        else insertsNoKey.push(r);
       }
+      if (conflicts.length > 0) {
+        await client.query("ROLLBACK");
+        const more = conflicts.length > MAX_REPORTED_ERRORS ? ` (+${conflicts.length - MAX_REPORTED_ERRORS} satır daha)` : "";
+        return NextResponse.json(
+          { error: `Hiçbir kayıt aktarılmadı: ${conflicts.slice(0, MAX_REPORTED_ERRORS).join(" ")}${more} Depo No'yu boş bırakırsanız otomatik verilir.` },
+          { status: 409 }
+        );
+      }
+      const toUpdate = [...updatesById.values()];
+      const toInsert = [...insertsByKey.values(), ...insertsNoKey];
+      const dedupedRows: ParsedStorageRow[] = [...toUpdate, ...toInsert];
 
       // Araç bağlantısı (bkz. src/lib/vehicles.ts linkVehicle) — satır satır
       // 500 sorgu yerine tek sorguda: geçerli plakaların araçları açılır/bulunur.
@@ -131,6 +147,7 @@ export async function POST(request: NextRequest) {
              production_year = COALESCE(v.production_year, s.production_year),
              load_speed_index = COALESCE(v.load_speed_index, s.load_speed_index),
              islem_tarihi = COALESCE(v.islem_tarihi, s.islem_tarihi),
+             mevsim = COALESCE(v.mevsim, s.mevsim),
              rft = COALESCE(v.rft, s.rft), jantli = COALESCE(v.jantli, s.jantli),
              lastikler = CASE WHEN s.ebat IS NOT DISTINCT FROM COALESCE(v.ebat, s.ebat)
                                AND s.marka IS NOT DISTINCT FROM COALESCE(v.marka, s.marka)
@@ -140,14 +157,15 @@ export async function POST(request: NextRequest) {
              vehicle_id = COALESCE(v.vehicle_id, s.vehicle_id)
            FROM unnest($2::int[], $3::int[], $4::varchar[], $5::varchar[], $6::varchar[], $7::varchar[], $8::varchar[],
                        $9::int[], $10::text[], $11::varchar[], $12::smallint[], $13::smallint[], $14::varchar[],
-                       $15::date[], $16::boolean[], $17::boolean[], $18::int[])
+                       $15::date[], $16::boolean[], $17::boolean[], $18::int[], $19::varchar[])
              AS v(id, depo_no, customer_name, phone, ebat, marka, dis_derinligi, adet, aciklama, model_name,
-                  production_week, production_year, load_speed_index, islem_tarihi, rft, jantli, vehicle_id)
+                  production_week, production_year, load_speed_index, islem_tarihi, rft, jantli, vehicle_id, mevsim)
            WHERE s.id = v.id AND s.tenant_id = $1`,
           [user.tenantId, toUpdate.map((r) => r.id), col(toUpdate, "depo_no"), col(toUpdate, "customer_name"), col(toUpdate, "phone"),
            col(toUpdate, "ebat"), col(toUpdate, "marka"), col(toUpdate, "dis_derinligi"), col(toUpdate, "adet"), col(toUpdate, "aciklama"),
            col(toUpdate, "model_name"), col(toUpdate, "production_week"), col(toUpdate, "production_year"), col(toUpdate, "load_speed_index"),
-           col(toUpdate, "islem_tarihi"), col(toUpdate, "rft"), col(toUpdate, "jantli"), toUpdate.map((r) => vehicleOf(r.plate))]
+           col(toUpdate, "islem_tarihi"), col(toUpdate, "rft"), col(toUpdate, "jantli"), toUpdate.map((r) => vehicleOf(r.plate)),
+           col(toUpdate, "mevsim")]
         );
       }
 

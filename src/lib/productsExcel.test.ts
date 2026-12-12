@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { parseProductRows, normalizeYear, validateProductRows, type ParsedProductRow } from "./productsExcel";
+import { parseProductRows, normalizeYear, validateProductRows, PRODUCT_EXAMPLE_CODE, type ParsedProductRow } from "./productsExcel";
 
 function row(overrides: Partial<ParsedProductRow>): ParsedProductRow {
   return {
     code: "A1", brand: null, size_desc: null, season: null, supplier: null,
-    production_week: null, production_year: null, purchase_price: null, sale_price: null, stock_qty: 0,
+    production_week: null, production_year: null, purchase_price: null, sale_price: null, stock_qty: 0, location: null,
     ...overrides,
   };
 }
@@ -25,7 +25,7 @@ describe("parseProductRows", () => {
   });
 
   it("boş satır dizisi için boş sonuç döner", () => {
-    expect(parseProductRows([])).toEqual({ rows: [], skipped: 0 });
+    expect(parseProductRows([])).toEqual({ rows: [], skipped: 0, errors: [] });
   });
 
   it("temel (Kod/Marka/Ebat/Stok) bir içe aktarma dosyasını doğru ayrıştırır", () => {
@@ -38,7 +38,7 @@ describe("parseProductRows", () => {
     expect(parsed).toEqual([
       {
         code: "ABC123", brand: "Michelin", size_desc: "205/55R16", season: null, supplier: null,
-        production_week: null, production_year: null, purchase_price: null, sale_price: null, stock_qty: 12,
+        production_week: null, production_year: null, purchase_price: null, sale_price: null, stock_qty: 12, location: null,
       },
     ]);
   });
@@ -149,5 +149,41 @@ describe("validateProductRows", () => {
       row({ code: "A3", season: "İlkbahar" }),
     ]);
     expect(warnings.map((w) => w.row)).toEqual([2, 3]);
+  });
+});
+
+describe("parseProductRows — farklı dosya biçimleri", () => {
+  const H = ["Ürün Kodu", "Marka", "Ebat", "Mevsim", "Tedarikçi", "Üretim Haftası/Yılı", "Alış Maliyeti", "Satış Fiyatı", "Stok Miktarı"];
+
+  it("şablondaki örnek satır aktarılmaz", () => {
+    const { rows, skipped } = parseProductRows([H, [PRODUCT_EXAMPLE_CODE, "Hankook", "205/55R16 91H", "Yaz", "ABC", "10/26", 3040, 3648, 70], ["A1", null, null, null, null, null, null, null, 4]]);
+    expect(rows.map((r) => r.code)).toEqual(["A1"]);
+    expect(skipped).toBe(0);
+  });
+
+  it("metin olarak girilmiş Türkçe fiyat ve stok", () => {
+    const { rows } = parseProductRows([H, ["A1", null, null, null, null, null, "3.040,50 TL", "3.648", "12 adet"]]);
+    expect(rows[0]).toMatchObject({ purchase_price: 3040.5, sale_price: 3648, stock_qty: 12 });
+  });
+
+  it("üstte başlık satırı olan dosya ve farklı sütun adları (Stok Kodu / Stok / Fiyat)", () => {
+    const { rows } = parseProductRows([["STOK LİSTESİ 12.12.2026"], [], ["Stok Kodu", "Marka", "Fiyat", "Stok"], ["A1", "Pirelli", 5000, 8]]);
+    expect(rows[0]).toMatchObject({ code: "A1", brand: "Pirelli", sale_price: 5000, stock_qty: 8 });
+  });
+
+  it("anlaşılamayan üretim haftası tarihsiz kaydedilir ve uyarılır", () => {
+    const { rows } = parseProductRows([H, ["A1", null, null, null, null, "00/26", null, null, 4]]);
+    expect(rows[0]).toMatchObject({ production_week: null, production_year: null, production_raw: "00/26" });
+    const w = validateProductRows(rows);
+    expect(w).toHaveLength(1);
+    expect(w[0].field).toBe("Üretim Haftası/Yılı");
+  });
+
+  it("50 karakterden uzun ürün kodu yüklemeyi durdurur, diğer uzun metinler kırpılır", () => {
+    const { rows, errors } = parseProductRows([H, ["K".repeat(51), null, null, null, null, null, null, null, 1], ["A1", "M".repeat(150), null, "Y".repeat(40), null, null, null, null, 1]]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("Satır 2");
+    expect(rows[0].brand).toHaveLength(100);
+    expect(rows[0].season).toHaveLength(30);
   });
 });

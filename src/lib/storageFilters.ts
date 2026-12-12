@@ -65,6 +65,6 @@ export function buildStorageQuery(f: StorageFilters, tenantId: number, overdueMo
     where: " WHERE " + conditions.join(" AND "),
     values,
     // Bekleyenler süzülünce en uzun bekleyen en üstte (aranan şey o).
-    orderBy: f.overdue ? " ORDER BY islem_tarihi ASC NULLS LAST, created_at ASC" : " ORDER BY created_at DESC",
+    orderBy: f.overdue ? " ORDER BY islem_tarihi ASC NULLS LAST, created_at ASC, id ASC" : " ORDER BY created_at DESC, id DESC",
   };
 }

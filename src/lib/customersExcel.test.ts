@@ -80,3 +80,11 @@ describe("matchCustomers", () => {
     expect(customerNameKey(" İSMAİL   Kır ")).toBe(customerNameKey("ismail kır"));
   });
 });
+
+describe("parseCustomerRows — üstte başlık satırı olan dosya", () => {
+  it("gerçek başlık satırını bulur, hata satır numarası Excel'dekiyle aynı", () => {
+    const { rows, errors } = parseCustomerRows([["MÜŞTERİ LİSTESİ"], ["Ünvan", "Telefon", "Kurumsal"], ["Ali Veli", "0555 123 45 67", null], ["Ayşe", null, "belki"]]);
+    expect(rows.map((r) => r.name)).toEqual(["Ali Veli"]);
+    expect(errors[0]).toContain("Satır 4");
+  });
+});

@@ -185,3 +185,57 @@ describe("parseOrderRows", () => {
     expect(orders[0].custom_order_no).toBe("FB-1002");
   });
 });
+
+describe("parseOrderRows — farklı dosya biçimleri", () => {
+  it("metin olarak yazılmış tarih ve Türkçe biçimli tutar", () => {
+    const { orders, skipped } = parseOrderRows(
+      [["Tarih", "Plaka", "Yapılan İşlem", "Tutar", "Maliyet"], ["12.11.2026", "34ABC12", "Balans", "1.250,00 TL", "1.000"]],
+      ["Nakit"]
+    );
+    expect(skipped).toBe(0);
+    expect(orders[0].date).toBe("2026-11-12");
+    expect(orders[0].lines[0].unit_price).toBe(1250);
+    expect(orders[0].lines[0].cost_price).toBe(1000);
+  });
+
+  it("üstte rapor başlığı olan dosya", () => {
+    const { orders } = parseOrderRows(
+      [["SATIŞ LİSTESİ"], [], ["Tarih", "Plaka", "Yapılan İşlem"], [46235, "34ABC12", "Balans"]],
+      ["Nakit"]
+    );
+    expect(orders).toHaveLength(1);
+  });
+
+  it("şablondaki örnek satır aktarılmaz", () => {
+    const { orders, skipped } = parseOrderRows(
+      [["Tarih", "Müşteri", "Plaka", "Yapılan İşlem"], [46235, "Örnek Müşteri", "00ORNEK00", "Lastik Değişimi"]],
+      ["Nakit"]
+    );
+    expect(orders).toHaveLength(0);
+    expect(skipped).toBe(0);
+  });
+
+  it("veritabanı sınırını aşan metinler kırpılır, import_ref 150 karakteri geçmez", () => {
+    const longName = "Ç".repeat(140);
+    const { orders } = parseOrderRows(
+      [["Tarih", "Müşteri", "Plaka", "Yapılan İşlem", "Stok Kodu"], [46235, longName, "34 ABC 1234 UZUN PLAKA", "İ".repeat(120), "K".repeat(60)]],
+      ["Nakit"]
+    );
+    const o = orders[0];
+    expect(o.customer_name).toHaveLength(100);
+    expect(o.plate.length).toBeLessThanOrEqual(20);
+    expect(o.lines[0].service_name).toHaveLength(100);
+    expect(o.lines[0].stock_code).toHaveLength(50);
+    expect(o.import_ref.length).toBeLessThanOrEqual(150);
+    // Aynı satır tekrar okununca aynı anahtar (yeniden yüklemede tekrar aktarılmasın).
+    expect(parseOrderRows(
+      [["Tarih", "Müşteri", "Plaka", "Yapılan İşlem", "Stok Kodu"], [46235, longName, "34 ABC 1234 UZUN PLAKA", "İ".repeat(120), "K".repeat(60)]],
+      ["Nakit"]
+    ).orders[0].import_ref).toBe(o.import_ref);
+  });
+
+  it("kısa anahtarlarda import_ref eski biçimde kalır", () => {
+    const { orders } = parseOrderRows([["Tarih", "Müşteri", "Plaka", "Yapılan İşlem"], [46235, "Ali", "34ABC12", "Balans"]], ["Nakit"]);
+    expect(orders[0].import_ref).toBe("satis-listesi:named:2026-08-01|ali|34abc12");
+  });
+});

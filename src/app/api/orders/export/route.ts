@@ -56,7 +56,9 @@ export async function GET(request: NextRequest) {
       // halde diğer tüm yüzeylerle (liste, detay, İş Emri, Cari) aynı
       // #id fallback'i (bkz. admin/orders/page.tsx order_no hücresi).
       "Sipariş No":     r.custom_order_no || `#${r.id}`,
-      "Tarih":          r.created_at ? new Date(r.created_at).toLocaleDateString("tr-TR") : "",
+      // Sunucu (Vercel) UTC'de çalışır — gece 00:00-03:00 arası siparişler
+      // bir önceki güne yazılmasın diye tarih İstanbul saatine göre.
+      "Tarih":          r.created_at ? new Date(r.created_at).toLocaleDateString("tr-TR", { timeZone: "Europe/Istanbul" }) : "",
       "Müşteri":        r.customer_name ?? "",
       "Plaka":          r.plate || "—",
       "Yapılan İşlem":  r.service_name ?? "",

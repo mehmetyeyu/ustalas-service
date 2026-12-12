@@ -28,14 +28,14 @@ describe("buildStorageQuery", () => {
     const q = buildStorageQuery(parse(""), 7, 0);
     expect(q.where).toBe(" WHERE tenant_id = $1 AND teslim_edildi = false");
     expect(q.values).toEqual([7]);
-    expect(q.orderBy).toBe(" ORDER BY created_at DESC");
+    expect(q.orderBy).toBe(" ORDER BY created_at DESC, id DESC");
   });
 
   it("bekleyenler: eşik parametreli, en uzun bekleyen üstte", () => {
     const q = buildStorageQuery(parse("overdue=true"), 7, 6);
     expect(q.where).toContain("islem_tarihi < NOW() - ($2 * INTERVAL '1 month')");
     expect(q.values).toEqual([7, 6]);
-    expect(q.orderBy).toBe(" ORDER BY islem_tarihi ASC NULLS LAST, created_at ASC");
+    expect(q.orderBy).toBe(" ORDER BY islem_tarihi ASC NULLS LAST, created_at ASC, id ASC");
   });
 
   it("tüm filtreler sırayla parametre alır, LIKE jokerleri kaçışlanır", () => {

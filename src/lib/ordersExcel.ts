@@ -1,4 +1,4 @@
-import { normalizeHeader, toNumber } from "@/lib/excelParsing";
+import { findHeaderRow, normalizeHeader, parseDateCell, toNumber } from "@/lib/excelParsing";
 export { chunk } from "@/lib/excelParsing";
 
 export interface ParsedOrderLine {
@@ -58,11 +58,33 @@ function toText(val: unknown): string {
   return val == null ? "" : String(val).trim();
 }
 
-// Kaynak dosyadaki tarihler Excel seri numarası olarak gelir (ör. 46235 = 2026-08-01).
-// 25569, 1899-12-30 (Excel epoch) ile 1970-01-01 (Unix epoch) arasındaki gün sayısıdır.
-function excelSerialToISODate(serial: number): string {
-  const ms = Math.round((serial - 25569) * 86400 * 1000);
-  return new Date(ms).toISOString().split("T")[0];
+// Veritabanı sütun sınırları (orders/order_services/services) — aşan değer
+// tüm partiyi "Sunucu hatası" ile düşürmesin diye kırpılır.
+function clip(val: string, max: number): string {
+  return val.length > max ? val.slice(0, max).trim() : val;
+}
+
+// Şablondaki örnek satır (bkz. api/orders/import/template) silinmeden
+// yüklenirse sipariş olarak açılmaz.
+export const ORDER_EXAMPLE_PLATE = "00ORNEK00";
+
+// orders.import_ref en fazla 150 karakter. Kısa anahtarlar eskisi gibi düz
+// metin kalır (daha önce aktarılmış dosyalar yeniden yüklenince yine
+// tanınsın); çok uzun anahtar (uzun müşteri adı) sabit bir özetle kısaltılır.
+const IMPORT_REF_PREFIX = "satis-listesi:";
+function importRef(groupKey: string): string {
+  const ref = `${IMPORT_REF_PREFIX}${groupKey}`;
+  if (ref.length <= 150) return ref;
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < groupKey.length; i++) {
+    const c = groupKey.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  const hash = (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+  return `${ref.slice(0, 150 - 17)}#${hash}`;
 }
 
 // Genel/anonim satırlar (ör. "Perakende Müşteri" + "34??" gibi belirsiz plaka) aynı
@@ -86,15 +108,17 @@ export function parseOrderRows(
 
   const flatPaymentTypes = new Set(paymentTypes.filter((t) => t !== "Mail Order"));
 
+  // Başlık satırı ilk satırda olmayabilir (üstte rapor başlığı olan dosyalar).
+  rows = rows.slice(findHeaderRow(rows, HEADER_MAP, ["date", "plate"]));
   const headerRow = rows[0] as unknown[];
   const colIndex: Record<string, number> = {};
   headerRow.forEach((h, i) => {
     const key = HEADER_MAP[normalizeHeader(h)];
-    if (key) colIndex[key] = i;
+    if (key && colIndex[key] === undefined) colIndex[key] = i;
   });
 
   if (colIndex.date === undefined || colIndex.plate === undefined) {
-    throw new Error('"Tarih" ve/veya "Plaka" sütunu bulunamadı.');
+    throw new Error('"Tarih" ve/veya "Plaka" sütunu bulunamadı — Şablon İndir ile gelen başlıkları kullanın.');
   }
 
   const groups = new Map<string, ParsedOrder>();
@@ -105,15 +129,16 @@ export function parseOrderRows(
     const isBlank = r.every((c) => c === null || c === undefined || c === "");
     if (isBlank) continue;
 
-    const dateSerial = colIndex.date !== undefined ? toNumber(r[colIndex.date]) : 0;
-    const plate = colIndex.plate !== undefined ? toText(r[colIndex.plate]) : "";
-    const customerName = colIndex.customer_name !== undefined ? toText(r[colIndex.customer_name]) : "";
-    const serviceName = colIndex.service_name !== undefined ? toText(r[colIndex.service_name]) : "";
+    // Tarih Excel tarihi (seri sayı) ya da "12.11.2026" gibi metin olabilir.
+    const date = colIndex.date !== undefined ? parseDateCell(r[colIndex.date]) : null;
+    const plate = colIndex.plate !== undefined ? clip(toText(r[colIndex.plate]), 20) : "";
+    const customerName = colIndex.customer_name !== undefined ? clip(toText(r[colIndex.customer_name]), 100) : "";
+    const serviceName = colIndex.service_name !== undefined ? clip(toText(r[colIndex.service_name]), 100) : "";
     const amount = colIndex.amount !== undefined ? toNumber(r[colIndex.amount]) : 0;
 
-    if (!dateSerial || !serviceName) { skipped++; continue; }
+    if (plate.replace(/\s+/g, "").toLocaleUpperCase("tr-TR") === ORDER_EXAMPLE_PLATE) continue;
+    if (!date || !serviceName) { skipped++; continue; }
 
-    const date = excelSerialToISODate(dateSerial);
     const anonymous = isAnonymous(customerName, plate);
     const groupKey = anonymous
       ? `anon:${date}|${customerName}|${plate}|${rowIdx}`
@@ -125,13 +150,13 @@ export function parseOrderRows(
     let order = groups.get(groupKey);
     if (!order) {
       order = {
-        import_ref: `satis-listesi:${groupKey}`,
+        import_ref: importRef(groupKey),
         date,
         plate: plate || "??",
         customer_name: customerName || null,
         payment_type: null,
         notes: null,
-        custom_order_no: colIndex.custom_order_no !== undefined ? toText(r[colIndex.custom_order_no]) || null : null,
+        custom_order_no: colIndex.custom_order_no !== undefined ? clip(toText(r[colIndex.custom_order_no]), 50) || null : null,
         lines: [],
       };
       groups.set(groupKey, order);
@@ -146,9 +171,9 @@ export function parseOrderRows(
       quantity: Math.round(toNumber(colIndex.quantity !== undefined ? r[colIndex.quantity] : 1)) || 1,
       unit_price: amount,
       cost_price: colIndex.cost_price !== undefined ? toNumber(r[colIndex.cost_price]) : 0,
-      supplier: colIndex.supplier !== undefined ? toText(r[colIndex.supplier]) || null : null,
-      stock_code: colIndex.stock_code !== undefined ? toText(r[colIndex.stock_code]) || null : null,
-      size_desc: colIndex.size_desc !== undefined ? toText(r[colIndex.size_desc]) || null : null,
+      supplier: colIndex.supplier !== undefined ? clip(toText(r[colIndex.supplier]), 100) || null : null,
+      stock_code: colIndex.stock_code !== undefined ? clip(toText(r[colIndex.stock_code]), 50) || null : null,
+      size_desc: colIndex.size_desc !== undefined ? clip(toText(r[colIndex.size_desc]), 100) || null : null,
       payment_type: paymentType || null,
     });
   }

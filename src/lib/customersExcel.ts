@@ -1,4 +1,4 @@
-import { normalizeHeader } from "@/lib/excelParsing";
+import { findHeaderRow, normalizeHeader } from "@/lib/excelParsing";
 import { normalizeTurkishPhone } from "@/lib/phone";
 import { classifyTaxId } from "@/lib/taxId";
 import { normalizeTrSearch } from "@/lib/trSearch";
@@ -95,8 +95,10 @@ const MAX: Record<"name" | "phone" | "tax_office" | "contact_name" | "email" | "
 // atlanır. Tek bir hatalı hücre bile varsa çağıran hiçbir satırı yazmaz.
 // Aynı ad dosyada birden çok kez geçerse tek müşteride birleşir (ilk dolu değer).
 export function parseCustomerRows(rows: unknown[][]): { rows: ParsedCustomerRow[]; skipped: number; errors: string[] } {
+  // Başlık satırı ilk satırda olmayabilir (üstte rapor başlığı olan dosyalar).
+  const headerIdx = findHeaderRow(rows, HEADER_MAP, ["name"]);
   const col: Record<string, number> = {};
-  ((rows[0] ?? []) as unknown[]).forEach((h, i) => {
+  ((rows[headerIdx] ?? []) as unknown[]).forEach((h, i) => {
     const key = HEADER_MAP[normalizeHeader(h)];
     if (key && col[key] === undefined) col[key] = i;
   });
@@ -106,9 +108,9 @@ export function parseCustomerRows(rows: unknown[][]): { rows: ParsedCustomerRow[
   const errors: string[] = [];
   const exampleKey = customerNameKey(CUSTOMER_EXAMPLE_NAME);
   let skipped = 0;
-  rows.slice(1).forEach((r, idx) => {
-    if (!r.some((c) => c !== null && c !== undefined && c !== "")) return;
-    const line = idx + 2; // Excel satır numarası (1 = başlık)
+  rows.slice(headerIdx + 1).forEach((r, idx) => {
+    if (!r?.some((c) => c !== null && c !== undefined && c !== "")) return;
+    const line = headerIdx + idx + 2; // Excel satır numarası
     const get = (k: string) => (col[k] === undefined ? null : r[col[k]]);
     const name = text(get("name"));
     if (!name) { skipped++; return; }

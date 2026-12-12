@@ -1,4 +1,4 @@
-import { normalizeHeader } from "@/lib/excelParsing";
+import { findHeaderRow, normalizeHeader, parseNumberCell } from "@/lib/excelParsing";
 import { parseWeekYear } from "@/lib/productsExcel";
 
 // Depolama Excel'i — Şablon İndir, Dışa Aktar ve İçe Aktar AYNI sütun
@@ -129,11 +129,17 @@ function parseDate(v: unknown, today: string): { value: string | null; error?: s
 
 export class StorageImportError extends Error {}
 
+// Şablondaki örnek satır (bkz. api/storage/import/template) silinmeden
+// yüklenirse kayıt açılmaz: plaka + müşteri adı birlikte şablondaki gibiyse.
+export const STORAGE_EXAMPLE = { plate: "34ABC123", customer_name: "Örnek Müşteri" };
+
 // Başlık satırı + veri satırları (sheet_to_json header:1). Plakasız satırlar
 // atlanır (skipped). Hatalı hücreler satır numarasıyla toplanır; tek bir hata
 // bile varsa çağıran hiçbir satırı yazmaz (yarım içe aktarma olmaz).
 export function parseStorageRows(rows: unknown[][], today: string): { rows: ParsedStorageRow[]; skipped: number; errors: string[] } {
-  const header = (rows[0] ?? []) as unknown[];
+  // Başlık satırı ilk satırda olmayabilir (üstte rapor başlığı olan dosyalar).
+  const headerIdx = findHeaderRow(rows, HEADER_MAP, ["plate"]);
+  const header = (rows[headerIdx] ?? []) as unknown[];
   const col: Record<string, number> = {};
   header.forEach((h, i) => {
     const key = HEADER_MAP[normalizeHeader(h)];
@@ -144,27 +150,28 @@ export function parseStorageRows(rows: unknown[][], today: string): { rows: Pars
   const parsed: ParsedStorageRow[] = [];
   const errors: string[] = [];
   let skipped = 0;
-  rows.slice(1).forEach((row, idx) => {
-    const r = row as unknown[];
+  rows.slice(headerIdx + 1).forEach((row, idx) => {
+    const r = (row ?? []) as unknown[];
     if (!r.some((c) => c !== null && c !== undefined && c !== "")) return;
-    const line = idx + 2; // Excel satır numarası (1 = başlık)
+    const line = headerIdx + idx + 2; // Excel satır numarası
     const get = (k: string) => (col[k] === undefined ? null : r[col[k]]);
     const plate = text(get("plate"), 20)?.toLocaleUpperCase("tr-TR") ?? null;
     if (!plate) { skipped++; return; }
+    if (plate.replace(/\s+/g, "") === STORAGE_EXAMPLE.plate && text(get("customer_name"), 100) === STORAGE_EXAMPLE.customer_name) return;
     const rowErrors: string[] = [];
 
     const depoRaw = get("depo_no");
     let depo_no: number | null = null;
     if (depoRaw != null && depoRaw !== "") {
-      const n = Number(depoRaw);
-      if (Number.isInteger(n) && n > 0) depo_no = n;
+      const n = parseNumberCell(depoRaw);
+      if (n != null && Number.isInteger(n) && n > 0 && n < 1_000_000) depo_no = n;
       else rowErrors.push(`Depo No "${depoRaw}" pozitif bir tam sayı olmalı.`);
     }
     const adetRaw = get("adet");
     let adet: number | null = null;
     if (adetRaw != null && adetRaw !== "") {
-      const n = Number(adetRaw);
-      if (Number.isInteger(n) && n >= 1 && n <= 20) adet = n;
+      const n = parseNumberCell(adetRaw); // "4 adet" de olur
+      if (n != null && Number.isInteger(n) && n >= 1 && n <= 20) adet = n;
       else rowErrors.push(`Adet "${adetRaw}" 1-20 arası bir tam sayı olmalı.`);
     }
     const mevsim = parseMevsim(get("mevsim"));

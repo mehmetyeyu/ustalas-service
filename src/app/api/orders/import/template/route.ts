@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
 import { buildTemplateBuffer } from "@/lib/excelTemplate";
 import { hasPermission } from "@/lib/permissions";
+import { ORDER_EXAMPLE_PLATE } from "@/lib/ordersExcel";
 
 export async function GET() {
   const user = await getAuthUser();
@@ -19,7 +20,7 @@ export async function GET() {
   const buffer = buildTemplateBuffer(
     "Sipariş Şablonu",
     ["Tarih", "Müşteri", "Plaka", "Yapılan İşlem", "Tedarikçi", "Stok Kodu", "Ebat", "Adet", "Tutar", "Maliyet", "Ödeme Şekli", "Açıklama", "Sipariş No"],
-    [new Date(), "Örnek Müşteri", "00ORNEK00", "Lastik Değişimi", "ABC Lastik", "ORNEK0001", "205/55R16", 4, 3648, 3040, "Nakit", "", ""],
+    [new Date(), "Örnek Müşteri", ORDER_EXAMPLE_PLATE, "Lastik Değişimi", "ABC Lastik", "ORNEK0001", "205/55R16", 4, 3648, 3040, "Nakit", "", ""],
     [12, 18, 12, 18, 16, 12, 12, 6, 10, 10, 14, 20, 14]
   );
 

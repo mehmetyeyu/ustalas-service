@@ -207,7 +207,7 @@ export default function HelpPage() {
               <li>Bir siparişin detayından ya da düzenlemesinden listeye dönünce kaldığınız sayfa ve filtreler korunur; başka bir bölüme geçip gelirseniz liste baştan açılır.</li>
               <li><b>Cari</b> sütunu canlıdır — o müşterinin tüm geçmişine göre &quot;tamamen ödendi mi, ne kadar kaldı&quot; anlık hesaplanır.</li>
               <li>Checkbox&apos;larla birden fazla sipariş seçip <b>toplu ödeme şekli değiştirme</b> yapılabilir.</li>
-              <li>&quot;Şablon İndir&quot; ile Excel şablonu alınır, doldurulup &quot;İçeri Aktar&quot; ile toplu sipariş yüklenir; aynı dosya tekrar yüklenirse mükerrer kayıt oluşmaz.</li>
+              <li>&quot;Şablon İndir&quot; ile Excel şablonu alınır, doldurulup &quot;İçeri Aktar&quot; ile toplu sipariş yüklenir; aynı dosya tekrar yüklenirse mükerrer kayıt oluşmaz. Tarih Excel tarihi ya da &quot;12.11.2026&quot; gibi yazı olabilir; şablondaki örnek satır aktarılmaz.</li>
             </List>
             <SubHeading>Sipariş Detayı ve Düzelt</SubHeading>
             <List>
@@ -298,7 +298,9 @@ export default function HelpPage() {
             <SubHeading>Excel ile toplu işlem</SubHeading>
             <List>
               <li>&quot;Şablon İndir&quot; ile alınan dosyada geçerli değerleri (ör. Mevsim seçenekleri) listeleyen ayrı bir referans sayfası bulunur.</li>
-              <li>Dosya yüklenirken tanınmayan bir değer varsa, kaydetmeden önce uyarı gösterilir.</li>
+              <li>Dosya yüklenirken tanınmayan bir değer (ör. Mevsim yazım hatası, &quot;00/26&quot; gibi anlaşılamayan üretim haftası) varsa, kaydetmeden önce uyarı gösterilir.</li>
+              <li>Kendi dosyanız da olur: sütunlar başlık adından tanınır (Ürün Kodu/Stok Kodu, Stok/Adet, Fiyat…), üstte başlık satırı olabilir, fiyatlar &quot;3.648&quot; ya da &quot;3.040,50 TL&quot; gibi yazılabilir. Şablondaki örnek satırı silmeseniz de aktarılmaz.</li>
+              <li>Dışa Aktar dosyasında <b>Konum</b> sütunu da vardır; dosyayı düzenleyip aynen geri yükleyebilirsiniz, farklı konumdaki partiler ayrı kalır.</li>
             </List>
           </Section>
 
@@ -310,7 +312,7 @@ export default function HelpPage() {
               <li><b>Teslimi Geri Al</b> — yanlışlıkla teslim edilen kayıt &quot;Teslim Edilenler&quot; listesinden yeniden depoya alınır, teslim tarihi ve açıklaması silinir. Depo numarası bu arada dolduysa kayda boştaki en küçük numara verilir; etiketi yeniden yazdırın. Aracın aynı mevsimde aktif kaydı varsa geri alınamaz.</li>
               <li>Ayarlanabilir bir süreden (varsayılan 6 ay) uzun süredir teslim edilmemiş kayıtlar &quot;gecikmiş&quot; filtresiyle ayrıca listelenebilir.</li>
               <li>İkiye bölünmüş A5 etiket yazdırılabilir (biri lastik çantasına, biri müşteriye).</li>
-              <li>Excel ile toplu kayıt girişi/dışa aktarma desteklenir.</li>
+              <li>Excel ile toplu kayıt girişi/dışa aktarma desteklenir. Dışa aktarılan dosya düzenlenip aynen geri yüklenebilir: Depo No ve plakası tutan kayıt güncellenir, yeni satırlar yeni kayıt olur.</li>
             </List>
           </Section>
 

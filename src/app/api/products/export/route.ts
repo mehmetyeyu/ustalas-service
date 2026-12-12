@@ -12,7 +12,7 @@ export async function GET() {
 
   try {
     const result = await pool.query(
-      "SELECT * FROM products WHERE tenant_id = $1 ORDER BY code ASC, production_year NULLS FIRST, production_week NULLS FIRST",
+      "SELECT * FROM products WHERE tenant_id = $1 ORDER BY code ASC, production_year NULLS FIRST, production_week NULLS FIRST, supplier NULLS FIRST, location NULLS FIRST, id",
       [user.tenantId]
     );
 
@@ -28,6 +28,9 @@ export async function GET() {
       "Alış Maliyeti":        r.purchase_price ?? "",
       "Satış Fiyatı":         r.sale_price ?? "",
       "Stok Miktarı":         r.stock_qty ?? "",
+      // Aynı kod+hafta/yıl farklı konumlarda ayrı partidir; sütun olmadan geri
+      // yüklenen dosya konumlu partileri konumsuz partiye yazardı.
+      "Konum":                r.location ?? "",
     }));
 
     const wb = XLSX.utils.book_new();
@@ -35,7 +38,7 @@ export async function GET() {
 
     ws["!cols"] = [
       { wch: 14 }, { wch: 16 }, { wch: 16 }, { wch: 12 },
-      { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 12 },
+      { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 12 }, { wch: 14 },
     ];
 
     XLSX.utils.book_append_sheet(wb, ws, "Ürün Listesi");

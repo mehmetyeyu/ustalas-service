@@ -1442,11 +1442,18 @@ export default function ProductsPage() {
       const sheet = workbook.Sheets[workbook.SheetNames[0]];
       const rawRows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, defval: null });
 
-      let parsed: { rows: ParsedProductRow[]; skipped: number };
+      let parsed: { rows: ParsedProductRow[]; skipped: number; errors: string[] };
       try {
         parsed = parseProductRows(rawRows);
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Dosya okunamadı.");
+        return;
+      }
+
+      // Hatalı satır varsa hiçbiri yüklenmez (Müşteri/Depolama içe aktarmasıyla aynı kural).
+      if (parsed.errors.length > 0) {
+        const more = parsed.errors.length > 5 ? ` (+${parsed.errors.length - 5} satır daha)` : "";
+        toast.error(`Hiçbir ürün aktarılmadı, düzeltilmesi gereken satırlar var: ${parsed.errors.slice(0, 5).join(" ")}${more}`);
         return;
       }
 

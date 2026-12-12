@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseStorageRows, StorageImportError, STORAGE_EXCEL_COLUMNS, formatIslemTarihi } from "./storageExcel";
+import { parseStorageRows, StorageImportError, STORAGE_EXCEL_COLUMNS, STORAGE_EXAMPLE, formatIslemTarihi } from "./storageExcel";
 
 const T = "2026-11-16";
 const HEADERS = STORAGE_EXCEL_COLUMNS.map((c) => c.header);
@@ -69,5 +69,18 @@ describe("formatIslemTarihi", () => {
   it("gg.aa.yyyy, boşsa boş", () => {
     expect(formatIslemTarihi(new Date(2026, 2, 1))).toBe("01.03.2026");
     expect(formatIslemTarihi(null)).toBe("");
+  });
+});
+
+describe("parseStorageRows — farklı dosya biçimleri", () => {
+  it("şablondaki örnek satır aktarılmaz, aynı plakalı gerçek müşteri aktarılır", () => {
+    const { rows } = parseStorageRows([["Plaka", "Müşteri"], [STORAGE_EXAMPLE.plate, STORAGE_EXAMPLE.customer_name], [STORAGE_EXAMPLE.plate, "Ali Veli"]], T);
+    expect(rows.map((r) => r.customer_name)).toEqual(["Ali Veli"]);
+  });
+
+  it("üstte başlık satırı olan dosya; Adet/Depo No metin olarak", () => {
+    const { rows, errors } = parseStorageRows([["DEPO LİSTESİ"], ["Depo No", "Plaka", "Adet"], ["12", "34ABC12", "4 adet"]], T);
+    expect(errors).toEqual([]);
+    expect(rows[0]).toMatchObject({ depo_no: 12, adet: 4 });
   });
 });

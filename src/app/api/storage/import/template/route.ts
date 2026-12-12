@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { buildTemplateBuffer } from "@/lib/excelTemplate";
-import { STORAGE_EXCEL_COLUMNS, STORAGE_MEVSIM_OPTIONS, formatIslemTarihi } from "@/lib/storageExcel";
+import { STORAGE_EXAMPLE, STORAGE_EXCEL_COLUMNS, STORAGE_MEVSIM_OPTIONS, formatIslemTarihi } from "@/lib/storageExcel";
 
 export async function GET() {
   const user = await getAuthUser();
@@ -13,7 +13,7 @@ export async function GET() {
   // başlık adına göre okur. Mevsim/RFT/Jantlı'nın kabul edilen değerleri ayrı
   // sayfada (ücretsiz xlsx hücre içi açılır liste yazamıyor).
   const example: Record<string, string | number | null> = {
-    depo_no: null, plate: "34ABC123", customer_name: "Örnek Müşteri", phone: "05551234567",
+    depo_no: null, plate: STORAGE_EXAMPLE.plate, customer_name: STORAGE_EXAMPLE.customer_name, phone: "05551234567",
     ebat: "205/55R16", marka: "Michelin", dis_derinligi: "5-5-5-5", adet: 4, mevsim: "Kışlık",
     aciklama: "Örnek açıklama", model_name: "PremiumContact 6", production_week_year: "10/26",
     load_speed_index: "91H", islem_tarihi: formatIslemTarihi(new Date()), rft: "Hayır", jantli: "Evet",
@@ -33,6 +33,7 @@ export async function GET() {
         ["İşlem Tarihi", "Depoya alındığı gün, ör. 16.11.2026. Boşsa bugün."],
         ["RFT / Jantlı", "Evet ya da Hayır. Boşsa yeni kayıtta Hayır."],
         ["Güncelleme", "Var olan kayıtta boş bırakılan hücre mevcut değeri değiştirmez."],
+        ["Örnek satır", "Şablondaki örnek satır (34ABC123 / Örnek Müşteri) silinmese de aktarılmaz."],
       ],
     }]
   );

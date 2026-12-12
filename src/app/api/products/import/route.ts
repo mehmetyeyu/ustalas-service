@@ -9,8 +9,9 @@ import { PRODUCT_DATED_CONFLICT, PRODUCT_NODATE_CONFLICT } from "@/lib/productCo
 
 const MAX_BATCH_SIZE = 200;
 
-// Dosyada Konum sütunu yok: satırlar konumsuz (NULL) partiye yazılır ya da
-// onu günceller (çakışma hedefleri: src/lib/productConflict.ts).
+// Konum sütunu boşsa (ya da dosyada yoksa) satır konumsuz (NULL) partiye
+// yazılır ya da onu günceller; doluysa o konumdaki partiye (çakışma
+// hedefleri: src/lib/productConflict.ts).
 
 // Üretim Haftası/Yılı olan satırlar: belirli bir partiyi hedefler, tüm alanlar
 // (Dışa Aktar'dan düzenlenip geri yüklenen tam veri olduğu varsayılarak) olduğu
@@ -19,15 +20,15 @@ async function upsertDatedBatches(tenantId: number, rows: ParsedProductRow[]) {
   if (rows.length === 0) return;
   const values: (string | number | null)[] = [];
   const placeholders = rows.map((r, i) => {
-    const base = i * 11;
+    const base = i * 12;
     values.push(
       tenantId, r.code, r.brand, r.size_desc, r.season, r.supplier,
-      r.production_week, r.production_year, r.purchase_price, r.sale_price, r.stock_qty
+      r.production_week, r.production_year, r.purchase_price, r.sale_price, r.stock_qty, r.location
     );
-    return `($${base + 1},$${base + 2},$${base + 3},$${base + 4},$${base + 5},$${base + 6},$${base + 7},$${base + 8},$${base + 9},$${base + 10},$${base + 11})`;
+    return `($${base + 1},$${base + 2},$${base + 3},$${base + 4},$${base + 5},$${base + 6},$${base + 7},$${base + 8},$${base + 9},$${base + 10},$${base + 11},$${base + 12})`;
   });
   await pool.query(
-    `INSERT INTO products (tenant_id, code, brand, size_desc, season, supplier, production_week, production_year, purchase_price, sale_price, stock_qty)
+    `INSERT INTO products (tenant_id, code, brand, size_desc, season, supplier, production_week, production_year, purchase_price, sale_price, stock_qty, location)
      VALUES ${placeholders.join(",")}
      ${PRODUCT_DATED_CONFLICT} DO UPDATE SET
        brand=EXCLUDED.brand, size_desc=EXCLUDED.size_desc, season=EXCLUDED.season,
@@ -44,15 +45,15 @@ async function upsertBaseRows(tenantId: number, rows: ParsedProductRow[]) {
   if (rows.length === 0) return;
   const values: (string | number | null)[] = [];
   const placeholders = rows.map((r, i) => {
-    const base = i * 11;
+    const base = i * 12;
     values.push(
       tenantId, r.code, r.brand, r.size_desc, r.season, r.supplier,
-      null, null, r.purchase_price, r.sale_price, r.stock_qty
+      null, null, r.purchase_price, r.sale_price, r.stock_qty, r.location
     );
-    return `($${base + 1},$${base + 2},$${base + 3},$${base + 4},$${base + 5},$${base + 6},$${base + 7},$${base + 8},$${base + 9},$${base + 10},$${base + 11})`;
+    return `($${base + 1},$${base + 2},$${base + 3},$${base + 4},$${base + 5},$${base + 6},$${base + 7},$${base + 8},$${base + 9},$${base + 10},$${base + 11},$${base + 12})`;
   });
   await pool.query(
-    `INSERT INTO products (tenant_id, code, brand, size_desc, season, supplier, production_week, production_year, purchase_price, sale_price, stock_qty)
+    `INSERT INTO products (tenant_id, code, brand, size_desc, season, supplier, production_week, production_year, purchase_price, sale_price, stock_qty, location)
      VALUES ${placeholders.join(",")}
      ${PRODUCT_NODATE_CONFLICT} DO UPDATE SET
        brand=EXCLUDED.brand, size_desc=EXCLUDED.size_desc, stock_qty=EXCLUDED.stock_qty,
@@ -82,24 +83,47 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: `Bir seferde en fazla ${MAX_BATCH_SIZE} satır gönderilebilir.` }, { status: 400 });
     }
 
-    // Aynı istekte aynı anahtar (kod+hafta/yıl+tedarikçi) iki kez gelirse son kaydı
-    // tut — farklı tedarikçiden gelen aynı kod+hafta/yıl ayrı parti sayılır.
+    // Aynı istekte aynı anahtar (kod+hafta/yıl+tedarikçi+konum) iki kez gelirse
+    // son kaydı tut — farklı tedarikçi/konumdaki aynı kod+hafta/yıl ayrı partidir.
     let skipped = 0;
     const dated = new Map<string, ParsedProductRow>();
     const base = new Map<string, ParsedProductRow>();
     for (const r of rows) {
       const code = r?.code != null ? String(r.code).trim() : "";
       if (!code) { skipped++; continue; }
-      const row = { ...r, code };
+      // Eski istemciler location göndermez → konumsuz parti (önceki davranış).
+      const location = typeof r.location === "string" && r.location.trim() ? r.location.trim().slice(0, 50) : null;
+      const row = { ...r, code, location };
       if (row.production_year != null && row.production_week != null) {
-        dated.set(`${code}|${row.production_year}|${row.production_week}|${row.supplier ?? ""}`, row);
+        dated.set(`${code}|${row.production_year}|${row.production_week}|${row.supplier ?? ""}|${location ?? ""}`, row);
       } else {
-        base.set(code, row);
+        base.set(`${code}|${location ?? ""}`, row);
+      }
+    }
+
+    // normalizeYear'dan önce açılmış eski partilerde yıl iki haneli (26)
+    // saklanmış olabilir; dosyadaki "08/26" artık 2026 okunur. O partinin
+    // 2026'lı bir eşi yoksa satır eski partiyi güncellesin, yanına ikinci
+    // bir kopya açılmasın (Dışa Aktar → geri yükle).
+    const datedRows = Array.from(dated.values());
+    if (datedRows.length > 0) {
+      const legacy = await pool.query<{ code: string; production_year: number; production_week: number; supplier: string; location: string }>(
+        `SELECT code, production_year, production_week, COALESCE(supplier, '') AS supplier, COALESCE(location, '') AS location
+         FROM products WHERE tenant_id = $1 AND code = ANY($2::varchar[]) AND production_year IS NOT NULL`,
+        [user.tenantId, [...new Set(datedRows.map((r) => r.code))]]
+      );
+      const key = (code: string, y: number, w: number, s: string | null, l: string | null) => `${code}|${y}|${w}|${s ?? ""}|${l ?? ""}`;
+      const existing = new Set(legacy.rows.map((p) => key(p.code, p.production_year, p.production_week, p.supplier, p.location)));
+      for (const r of datedRows) {
+        const y = r.production_year!, w = r.production_week!;
+        if (y >= 2000 && y < 2100 && !existing.has(key(r.code, y, w, r.supplier, r.location)) && existing.has(key(r.code, y - 2000, w, r.supplier, r.location))) {
+          r.production_year = y - 2000;
+        }
       }
     }
 
     await upsertDirectoryNames(pool, "suppliers", user.tenantId!, rows.map((r) => r.supplier));
-    await upsertDatedBatches(user.tenantId!, Array.from(dated.values()));
+    await upsertDatedBatches(user.tenantId!, datedRows);
     await upsertBaseRows(user.tenantId!, Array.from(base.values()));
 
     const imported = dated.size + base.size;
