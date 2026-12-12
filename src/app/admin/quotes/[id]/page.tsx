@@ -221,7 +221,7 @@ export default function QuoteDetailPage() {
               </button>
             )}
             {canEdit && !locked && (
-              <Link href={`/admin/quotes/${quote.id}/edit`} className="h-10 inline-flex items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
+              <Link prefetch={false} href={`/admin/quotes/${quote.id}/edit`} className="h-10 inline-flex items-center rounded-lg border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">
                 Düzenle
               </Link>
             )}
@@ -237,7 +237,7 @@ export default function QuoteDetailPage() {
       {locked && quote.order_id != null && (
         <div className="mb-6 rounded-xl border border-v2-line bg-v2-primary-soft px-5 py-4 text-sm text-v2-fg">
           Bu teklif {quote.converted_at ? formatDate(quote.converted_at) : ""} tarihinde siparişe dönüştürüldü:{" "}
-          <Link href={`/admin/orders/${quote.order_id}`} className="font-semibold text-v2-link hover:underline">
+          <Link prefetch={false} href={`/admin/orders/${quote.order_id}`} className="font-semibold text-v2-link hover:underline">
             Sipariş {quote.custom_order_no || `#${quote.order_id}`}
           </Link>. Teklif artık değiştirilemez.
         </div>

@@ -15,7 +15,7 @@ import { useConfirm } from "@/components/ConfirmProvider";
 import { KasaSelect } from "@/components/KasaSelect";
 import { MAIL_ORDER_SUFFIX } from "@/lib/paymentTypes";
 import { escapeHtml } from "@/lib/htmlEscape";
-import { useServices, useCustomers, useSuppliers, useProductSizes, useKasalar, invalidateAfter } from "@/lib/queries";
+import { useServices, useCustomers, useSuppliers, useProductSizes, useKasalar, invalidateAfter, invalidateAfterOrderSave } from "@/lib/queries";
 import SearchableCombobox from "@/components/order/SearchableCombobox";
 import TireBatchPicker, { type StockBatch } from "@/components/order/TireBatchPicker";
 import { TRNumberInput } from "@/components/TRNumberInput";
@@ -710,10 +710,7 @@ function OrderDetailPageInner() {
     }
     setSavingEdit(true);
     try {
-      const res = await fetch(`/api/orders/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const payload = {
           plate: editPlate.replace(/\s+/g, "").toUpperCase(),
           custom_order_no: (order?.custom_order_no_enabled || order?.custom_order_no) ? editCustomOrderNo.trim() : undefined,
           payment_note: editPaymentNote.trim() || null,
@@ -743,14 +740,18 @@ function OrderDetailPageInner() {
             : paymentsCleared
             ? { payments: [] }
             : {}),
-        }),
+      };
+      const res = await fetch(`/api/orders/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || "Kaydetme başarısız.");
       }
       setEditing(false);
-      invalidateAfter(queryClient, "order");
+      invalidateAfterOrderSave(queryClient, payload);
       await fetchOrder();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Hata oluştu.");
@@ -825,7 +826,7 @@ function OrderDetailPageInner() {
         throw new Error(data.error || "İşlem başarısız.");
       }
       setShowModal(false);
-      invalidateAfter(queryClient, "order");
+      invalidateAfter(queryClient, "orderPaymentType");
       setPaymentNoteInput("");
       await fetchOrder();
       if (issueAfterClose) setInvoiceAutoOpen((n) => n + 1);

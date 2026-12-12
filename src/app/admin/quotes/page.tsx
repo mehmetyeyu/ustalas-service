@@ -152,7 +152,7 @@ export default function QuotesPage() {
                     className="cursor-pointer hover:bg-v2-muted/60"
                   >
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <Link href={`/admin/quotes/${q.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-v2-link hover:underline">
+                      <Link prefetch={false} href={`/admin/quotes/${q.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-v2-link hover:underline">
                         {q.quote_no}
                       </Link>
                     </td>

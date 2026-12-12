@@ -25,6 +25,7 @@ export const queryKeys = {
   productBrands: ["products", "brands"] as const,
   // Tedarikçi başına stoğu olan ürün kodları (sipariş formundaki öneriler).
   productStockCodes: (supplier: string) => ["products", "stock-codes", supplier] as const,
+  productStockCodesAll: ["products", "stock-codes"] as const,
   // Siparişlerde gerçekten kullanılmış ödeme şekilleri (filtre seçenekleri).
   orderPaymentTypes: ["orders", "payment-types"] as const,
   // Çalışanlar listesi (filtre parametreleri anahtarın parçası) ve detay —
@@ -103,11 +104,13 @@ export interface SupplierItem { id: number; name: string }
 export interface KasaItem { id: number; name: string; linked_payment_type: string | null; currency: string }
 export interface CustomerItem { id: number; name: string; phone: string | null; is_corporate?: boolean; discount_rate?: number | null; has_credit_limit?: boolean }
 
-export function useServices() {
-  return useQuery({ queryKey: queryKeys.services, queryFn: () => fetchJson<ServiceItem[]>("/api/services"), staleTime: REFERENCE_STALE_MS });
+// enabled=false: liste yalnızca gerçekten gösterileceği an çekilsin (ör. sipariş
+// listesinde sadece Filtrele modalı açıkken) — her istek ~40-50 ms sabit CPU.
+export function useServices(enabled = true) {
+  return useQuery({ queryKey: queryKeys.services, queryFn: () => fetchJson<ServiceItem[]>("/api/services"), staleTime: REFERENCE_STALE_MS, enabled });
 }
-export function useSuppliers() {
-  return useQuery({ queryKey: queryKeys.suppliers, queryFn: () => fetchJson<SupplierItem[]>("/api/suppliers"), staleTime: REFERENCE_STALE_MS });
+export function useSuppliers(enabled = true) {
+  return useQuery({ queryKey: queryKeys.suppliers, queryFn: () => fetchJson<SupplierItem[]>("/api/suppliers"), staleTime: REFERENCE_STALE_MS, enabled });
 }
 export function useKasalar() {
   return useQuery({ queryKey: queryKeys.kasalar, queryFn: () => fetchJson<KasaItem[]>("/api/kasalar"), staleTime: REFERENCE_STALE_MS });
@@ -136,8 +139,10 @@ export function useStockCodes(supplier: string) {
     staleTime: 30 * 1000,
   });
 }
-export function useOrderPaymentTypes() {
-  return useQuery({ queryKey: queryKeys.orderPaymentTypes, queryFn: () => fetchJson<string[]>("/api/orders/payment-types"), staleTime: REFERENCE_STALE_MS });
+// Pahalı uç (Cari varsa firmanın tüm cari defterini FIFO ile hesaplar) ve
+// yalnızca Filtrele modalında kullanılır — çağıran enabled'ı modal açıkken verir.
+export function useOrderPaymentTypes(enabled = true) {
+  return useQuery({ queryKey: queryKeys.orderPaymentTypes, queryFn: () => fetchJson<string[]>("/api/orders/payment-types"), staleTime: REFERENCE_STALE_MS, enabled });
 }
 // Çalışan verisi kasa/ödeme ile birlikte değişir — kısa süre taze sayılır,
 // asıl tazelik yazmadan sonra invalidateAfter(..., "employee").
@@ -210,7 +215,16 @@ export function useNotificationList(enabled: boolean) {
 // auto_register_customers; stok düşer). Yeni bir yazma yolu eklenirse buraya
 // da eklenmeli, yoksa ilgili liste en fazla staleTime kadar eski kalır.
 const AFFECTS = {
+  // Toplu sipariş yazımı (Excel içe aktarma, toplu mevsim değişimi, teklif/
+  // randevu dönüşümü): ne eklendiği bilinmediği için hepsi. Tek sipariş
+  // kaydında bunun yerine invalidateAfterOrderSave — yalnızca gerçekten
+  // değişen listeyi tazeler.
   order: [queryKeys.customers, queryKeys.suppliers, queryKeys.services, queryKeys.products, queryKeys.orderPaymentTypes],
+  // Sipariş silindi: stok geri döner, ödeme şekli seçenekleri değişebilir.
+  // Müşteri/tedarikçi/hizmet dizinleri silmeyle değişmez.
+  orderDelete: [queryKeys.productStockCodesAll, queryKeys.orderPaymentTypes],
+  // Toplu ödeme şekli değişimi: yalnızca filtre seçenekleri.
+  orderPaymentType: [queryKeys.orderPaymentTypes],
   product: [queryKeys.suppliers, queryKeys.products],
   service: [queryKeys.services],
   supplier: [queryKeys.suppliers],
@@ -234,4 +248,40 @@ const AFFECTS = {
 
 export function invalidateAfter(queryClient: QueryClient, what: keyof typeof AFFECTS) {
   return Promise.all(AFFECTS[what].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+}
+
+// Tek bir sipariş kaydı (oluşturma/düzeltme) sonrası: sunucu yalnızca listede
+// olmayan müşteri/tedarikçi/hizmet adını ekler (upsertDirectoryNames,
+// resolveServiceIds — ikisi de tam ad eşleşmesi) ve müşteri telefonunu yalnızca
+// boşsa doldurur. Önbellekteki listeye bakıp sadece gerçekten değişebilecek
+// olanı tazeler — önceden her kayıtta 4-5 liste birden yeniden çekiliyordu
+// (her biri ~40-50 ms sunucu CPU'su). Liste önbellekte yoksa ekranda da yoktur,
+// tazelenecek bir şey yok (sonraki açılışta zaten çekilir).
+export interface OrderWriteSummary {
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  lines: { service_name?: string | null; supplier?: string | null }[];
+}
+
+export function invalidateAfterOrderSave(queryClient: QueryClient, order: OrderWriteSummary) {
+  const has = (list: { name: string }[] | undefined, name: string) => !list || list.some((x) => x.name === name);
+  // Ödeme şekli seçenekleri ve stok kodu önerileri her zaman işaretlenir: ikisi
+  // de genelde ekranda değildir (yalnızca bayat işaretlenir, istek gitmez);
+  // düzeltmede silinen stoklu satırın iadesi de böylece kaçmaz. Ebat/marka
+  // listeleri siparişle değişmez — "products" önekinin tamamı tazelenmez.
+  const keys: (readonly unknown[])[] = [queryKeys.orderPaymentTypes, queryKeys.productStockCodesAll];
+
+  const customer = (order.customer_name ?? "").trim();
+  if (customer) {
+    const list = queryClient.getQueryData<CustomerItem[]>(queryKeys.customers);
+    const phone = (order.customer_phone ?? "").trim();
+    const known = list?.find((c) => c.name === customer);
+    if (list && (!known || (phone && !known.phone))) keys.push(queryKeys.customers);
+  }
+  const services = queryClient.getQueryData<ServiceItem[]>(queryKeys.services);
+  if (order.lines.some((l) => (l.service_name ?? "").trim() && !has(services, (l.service_name ?? "").trim()))) keys.push(queryKeys.services);
+  const suppliers = queryClient.getQueryData<SupplierItem[]>(queryKeys.suppliers);
+  if (order.lines.some((l) => (l.supplier ?? "").trim() && !has(suppliers, (l.supplier ?? "").trim()))) keys.push(queryKeys.suppliers);
+
+  return Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }

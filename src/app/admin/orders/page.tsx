@@ -39,12 +39,14 @@ const DEFAULT_PAYMENT_TYPES = ["Nakit", "POS", "Cari", "Fatura Edildi.", "Garant
 const DROPDOWN_MAX_HEIGHT = 224;
 
 function MultiSelectDropdown({
-  options, selected, onChange, placeholder,
+  options, selected, onChange, placeholder, loading,
 }: {
   options: string[];
   selected: string[];
   onChange: (vals: string[]) => void;
   placeholder?: string;
+  // Seçenekler henüz geliyor (modal açılınca çekilir) — "Kayıt yok" yerine.
+  loading?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState<{ left: number; width: number; top: number | null; bottom: number | null }>({ left: 0, width: 0, top: null, bottom: null });
@@ -144,7 +146,9 @@ function MultiSelectDropdown({
               Seçimi temizle
             </button>
           )}
-          {options.length === 0 ? (
+          {options.length === 0 && loading ? (
+            <div className="px-2 py-1.5 text-sm text-gray-400">Yükleniyor…</div>
+          ) : options.length === 0 ? (
             <div className="px-2 py-1.5 text-sm text-gray-400">Kayıt yok</div>
           ) : options.map((opt) => (
             <label key={opt} className="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-gray-50 cursor-pointer text-sm text-gray-700">
@@ -642,10 +646,12 @@ export default function OrdersPage() {
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   // Filtrele modalındaki seçenekler TanStack önbelleğinden (bkz. src/lib/queries.ts).
+  // Yalnızca modal açıkken çekilir: sayfa her açıldığında 3 ek istek (ödeme
+  // şekilleri ayrıca tüm cari defteri hesaplıyor) Vercel CPU'sunda belirgindi.
   const queryClient = useQueryClient();
-  const servicesData = useServices().data;
-  const suppliersData = useSuppliers().data;
-  const paymentTypesData = useOrderPaymentTypes().data;
+  const { data: servicesData, isLoading: servicesLoading } = useServices(showFilterModal);
+  const { data: suppliersData, isLoading: suppliersLoading } = useSuppliers(showFilterModal);
+  const { data: paymentTypesData, isLoading: paymentTypesLoading } = useOrderPaymentTypes(showFilterModal);
   const serviceOptions = useMemo(() => (servicesData ?? []).map((s) => s.name).sort((a, b) => a.localeCompare(b, "tr-TR")), [servicesData]);
   const supplierOptions = useMemo(() => (suppliersData ?? []).map((s) => s.name).sort((a, b) => a.localeCompare(b, "tr-TR")), [suppliersData]);
   const paymentTypeOptions = useMemo(() => [...(paymentTypesData ?? [])].sort((a, b) => a.localeCompare(b, "tr-TR")), [paymentTypesData]);
@@ -747,7 +753,7 @@ export default function OrdersPage() {
     try {
       await fetch(`/api/orders/${id}`, { method: "DELETE" });
       // Silinen siparişin stoğu geri döner, ödeme şekli seçenekleri değişebilir.
-      invalidateAfter(queryClient, "order");
+      invalidateAfter(queryClient, "orderDelete");
       await fetchOrders(page);
     } finally {
       setDeletingId(null);
@@ -855,7 +861,7 @@ export default function OrdersPage() {
         toast.success(`${data.updated} satırın ödeme şekli güncellendi.`);
       }
       setBulkPaymentType("");
-      invalidateAfter(queryClient, "order");
+      invalidateAfter(queryClient, "orderPaymentType");
       await fetchOrders(page);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Hata oluştu.");
@@ -1411,6 +1417,7 @@ export default function OrdersPage() {
                 <label className="block text-xs font-medium text-gray-500 mb-1">Yapılan İşlem</label>
                 <MultiSelectDropdown
                   options={serviceOptions}
+                  loading={servicesLoading}
                   selected={fieldFilters.service_name}
                   onChange={(vals) => setFieldFilters((f) => ({ ...f, service_name: vals }))}
                 />
@@ -1420,6 +1427,7 @@ export default function OrdersPage() {
                 <label className="block text-xs font-medium text-gray-500 mb-1">Tedarikçi</label>
                 <MultiSelectDropdown
                   options={supplierOptions}
+                  loading={suppliersLoading}
                   selected={fieldFilters.supplier}
                   onChange={(vals) => setFieldFilters((f) => ({ ...f, supplier: vals }))}
                 />
@@ -1469,6 +1477,7 @@ export default function OrdersPage() {
                 <label className="block text-xs font-medium text-gray-500 mb-1">Ödeme Şekli</label>
                 <MultiSelectDropdown
                   options={paymentTypeOptions}
+                  loading={paymentTypesLoading}
                   selected={fieldFilters.payment_type}
                   onChange={(vals) => setFieldFilters((f) => ({ ...f, payment_type: vals }))}
                 />

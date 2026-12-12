@@ -134,6 +134,9 @@ export function NotificationBell({ enabled }: { enabled: boolean }) {
                 {items.map((item) => (
                   <li key={item.id}>
                     <Link
+                      // Bildirim linkleri dinamik detay sayfaları — zil açılınca
+                      // 30'a kadar ön yükleme olmasın (Vercel CPU).
+                      prefetch={false}
                       href={item.url}
                       onClick={() => onItemClick(item)}
                       className={`flex gap-3 px-4 py-3 transition-colors hover:bg-v2-muted ${item.read ? "" : "bg-v2-primary-soft/40"}`}

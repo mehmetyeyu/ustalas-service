@@ -1092,6 +1092,12 @@ Tam ve güncel şema `database/schema.sql` dosyasındadır (idempotent — tekra
 /super-admin/destek           → Süper Admin: tüm firmaların Destek Talepleri'ni görüp yanıtlama (bkz. Bölüm 21)
 ```
 
+**Vercel CPU kuralları (sayfa/istemci tarafı, 2026-12-12 denetimi):**
+- Dinamik detay rotaları (`/admin/orders/[id]`, `customers/[id]` (+`ekstre`), `suppliers/[id]`, `quotes/[id]` (+`edit`), `calisanlar/[id]`, `alis-faturalari/[id]`, `vehicles/[plate]`) segmentlerinde boş `generateStaticParams` döndüren bir `layout.tsx` var: sayfalar tamamen istemci tarafında olduğundan her id ilk ziyarette bir kez üretilip CDN'den sunulur (önceden her ziyaret SSR fonksiyonu, `/admin/orders/[id]` ~127 ms CPU). Yeni bir `[param]` detay sayfası eklenirse aynı layout eklenmeli; sayfa sunucuda kullanıcıya özel bir şey (cookies/headers) okumamalı.
+- Dinamik href'li her `<Link>` `prefetch={false}` taşır (teklifler ve bildirim zili dahil).
+- Sipariş listesinde Filtrele modalının seçenekleri (hizmet, tedarikçi, ödeme şekli) yalnızca modal açıkken çekilir (`useServices(enabled)` vb.).
+- Tek sipariş kaydı/düzeltmesi sonrası `invalidateAfterOrderSave` (`src/lib/queries.ts`) yalnızca gerçekten değişebilecek listeyi tazeler (önbellekte olmayan müşteri/tedarikçi/hizmet adı, boş telefonun dolması); silme `orderDelete`, ödeme/toplu ödeme şekli `orderPaymentType`. Toplu yazımlar (Excel içe aktarma, mevsim değişimi, teklif/randevu dönüşümü) hâlâ geniş `order`.
+
 ---
 
 ## Güvenlik Notları

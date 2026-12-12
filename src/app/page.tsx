@@ -12,7 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { forgetUiPref, useApplyUi } from "@/lib/uiTheme";
 import { AuthProvider, useAuth } from "@/app/admin/AuthContext";
 import StandaloneShellV2 from "@/components/v2/StandaloneShellV2";
-import { useMe, useServices, useCustomers, useSuppliers, useProductSizes, invalidateAfter } from "@/lib/queries";
+import { useMe, useServices, useCustomers, useSuppliers, useProductSizes, invalidateAfterOrderSave } from "@/lib/queries";
 import SearchableCombobox from "@/components/order/SearchableCombobox";
 import { CreditLimitWarning } from "@/components/CreditLimitWarning";
 import { applyDiscount, canonicalCustomerName } from "@/lib/customers";
@@ -559,10 +559,7 @@ function OrderPageInner() {
 
     setLoading(true);
     try {
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const payload = {
           plate: noPlate ? "" : plate.replace(/\s+/g, "").toUpperCase(),
           no_plate: noPlate,
           custom_order_no: customOrderNoEnabled ? customOrderNo.trim() : undefined,
@@ -584,7 +581,11 @@ function OrderPageInner() {
             cost_price: num(l.cost_price),
             product_id: l.product_id,
           })),
-        }),
+      };
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -596,7 +597,7 @@ function OrderPageInner() {
         : null);
       toast.success("Sipariş başarıyla kaydedildi!");
       dropOrdersListState();
-      invalidateAfter(queryClient, "order");
+      invalidateAfterOrderSave(queryClient, payload);
       setPlate("");
       setNoPlate(false);
       setVehicleHint(null);
