@@ -2370,3 +2370,71 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret_enc TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled_at TIMESTAMPTZ;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_last_step BIGINT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_backup_hashes TEXT[];
+
+-- Ödeme sözü (2026-12-12, bkz. src/lib/paymentPromise.ts). Müşteri "ayın
+-- 10'unda öderim" dediğinde tarih (zorunlu), beklenen tutar (opsiyonel, KDV
+-- dahil TL) ve kısa not. Müşteri başına TEK aktif söz — ayrı tablo yerine
+-- credit_limit gibi müşteri kolonu; geçmiş değişiklikler audit_log'da
+-- (customer.promise_set / customer.promise_clear). Bakiye 0'a inince söz
+-- "yerine geldi" sayılır: hatırlatmalar/filtreler sorgu anında bakiye > 0
+-- şartı arar; tarihi gelmiş ve ödenmiş sözler günlük cron'da temizlenir
+-- (src/lib/paymentReminders.ts).
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS payment_promise_date DATE;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS payment_promise_amount DECIMAL(12,2);
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS payment_promise_note VARCHAR(200);
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS payment_promise_set_at TIMESTAMPTZ;
+DO $$ BEGIN
+  ALTER TABLE customers ADD CONSTRAINT customers_payment_promise_check CHECK (
+    (payment_promise_amount IS NULL OR payment_promise_amount > 0)
+    AND (payment_promise_date IS NOT NULL OR (payment_promise_amount IS NULL AND payment_promise_note IS NULL))
+  );
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+-- Günlük hatırlatma cron'u tüm firmalarda "söz tarihi = bugün" arar (tenant
+-- bağımsız, önde tarih); Müşteriler listesi aynı indeksten tenant'a süzer.
+-- Kısmi: sözü olmayan (müşterilerin büyük çoğunluğu) indekse girmez.
+CREATE INDEX IF NOT EXISTS customers_payment_promise_idx
+  ON customers(payment_promise_date, tenant_id) WHERE payment_promise_date IS NOT NULL;
+-- Aynı cron'un "bugün vadesi gelen alış faturası" adayları (tüm firmalarda
+-- tek sorgu). Vade cari satırında (FIFO bu satırın due_date'ine bakar).
+CREATE INDEX IF NOT EXISTS supplier_ledger_due_date_idx
+  ON supplier_ledger_entries(due_date) WHERE due_date IS NOT NULL AND direction = 1;
+
+-- Panel içi bildirimler (🔔, 2026-12-12, bkz. src/lib/notifications.ts ve
+-- src/lib/notificationKinds.ts). Firma düzeyinde TEK satır — kullanıcı
+-- başına çoğaltılmaz; kimin göreceği okuma anında okuyanın izninden
+-- türetilir (kind → izin, bkz. NOTIFICATION_KIND_PERMISSION). Web Push ile
+-- aynı fonksiyondan yazılır (notify/notifyMany): push kapalı ya da
+-- reddedilmiş kullanıcı da zilde görür. 30 günden eskiler sabah cron'unda
+-- tek DELETE ile silinir (src/lib/morningNotifications.ts).
+-- dedupe_key: sabah bildirimleri için "tür:gün" — cron iki kez tetiklenirse
+-- ikinci yazım ON CONFLICT ile atlanır (push da gitmez).
+CREATE TABLE IF NOT EXISTS notifications (
+  id          BIGSERIAL PRIMARY KEY,
+  tenant_id   INT NOT NULL REFERENCES tenants(id),
+  kind        VARCHAR(30) NOT NULL,
+  title       VARCHAR(200) NOT NULL,
+  body        VARCHAR(500) NOT NULL DEFAULT '',
+  url         VARCHAR(300) NOT NULL DEFAULT '',
+  dedupe_key  VARCHAR(80),
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+-- Liste, okunmamış sayısı (firma + son 30 gün, yeni → eski).
+CREATE INDEX IF NOT EXISTS notifications_tenant_created_idx ON notifications(tenant_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS notifications_tenant_dedupe_unique
+  ON notifications(tenant_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
+-- Okundu durumu: "Tümünü okundu işaretle" kullanıcının filigranını şimdiye
+-- çeker; tek tek tıklananlar notification_reads'e yazılır (filigran
+-- ilerleyince silinir). Okunmamış = filigrandan yeni VE tek tek okunmamış.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS notifications_seen_at TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS notification_reads (
+  user_id         INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  notification_id BIGINT NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
+  read_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, notification_id)
+);
+-- Saklama DELETE'inin CASCADE'i notification_id ile arar (PK user_id önde).
+CREATE INDEX IF NOT EXISTS notification_reads_notification_idx ON notification_reads(notification_id);
+-- Sabah randevu özeti tüm firmalarda "bugün" aralığını tek sorguda arar —
+-- appointments_tenant_requested_idx tenant önde olduğundan bunu karşılamaz.
+CREATE INDEX IF NOT EXISTS appointments_requested_idx ON appointments(requested_at);

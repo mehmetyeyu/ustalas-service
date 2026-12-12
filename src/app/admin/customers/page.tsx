@@ -16,6 +16,8 @@ import { trIncludes } from "@/lib/trSearch";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDialog } from "@/lib/useDialog";
 import { StickyScrollX } from "@/components/StickyScrollX";
+import { todayIstanbul } from "@/lib/quotes";
+import { formatDayTR, promiseStatus } from "@/lib/paymentPromise";
 
 // /api/settings sadece role==='admin' erişebilir (bkz. orders/[id]/page.tsx'teki
 // aynı fetch) — customers.manage_balance izni verilmiş ama admin OLMAYAN bir
@@ -39,7 +41,13 @@ interface Customer {
   order_count: number;
   balance: number;
   has_cari_activity: boolean;
+  // Ödeme sözü (bkz. src/lib/paymentPromise.ts) — durum bakiyeden türetilir.
+  payment_promise_date: string | null;
+  payment_promise_amount: number | null;
 }
+
+// Ödeme sözü süzgeci: push bildirimi /admin/customers?soz=bugun açar.
+type PromiseFilter = "" | "bugun" | "gecmis";
 
 interface CustomerOrder {
   id: number;
@@ -126,6 +134,12 @@ export default function CustomersPage() {
   // (bkz. GET /api/customers) üzerinden ayrılıyor, yeni bir alan gerekmedi.
   // Kurumsal müşteriler (is_corporate) kendi sekmesinde — diğer ikisine girmez.
   const [activeTab, setActiveTab] = useState<"cari" | "kurumsal" | "perakende">("cari");
+  const [promiseFilter, setPromiseFilter] = useState<PromiseFilter>("");
+  useEffect(() => {
+    // useSearchParams Suspense sınırı isterdi; yalnızca ilk açılışta okunur.
+    const soz = new URLSearchParams(window.location.search).get("soz");
+    if (soz === "bugun" || soz === "gecmis") setPromiseFilter(soz);
+  }, []);
   const {
     visibleCols, toggleVisible, showColPicker, setShowColPicker,
     orderedColumns, menuColumns,
@@ -416,7 +430,15 @@ export default function CustomersPage() {
   const kurumsalCustomers = customers.filter((c) => c.is_corporate);
   const cariCustomers = customers.filter((c) => !c.is_corporate && c.has_cari_activity);
   const perakendeCustomers = customers.filter((c) => !c.is_corporate && !c.has_cari_activity);
-  const tabCustomers = activeTab === "cari" ? cariCustomers : activeTab === "kurumsal" ? kurumsalCustomers : perakendeCustomers;
+  // Ödeme sözü süzgeci sekmelerden bağımsızdır (kurumsal müşterinin de sözü
+  // olabilir): seçiliyken tüm müşteriler arasından süzülür.
+  const today = todayIstanbul();
+  const promiseOf = (c: Customer) => promiseStatus(c.payment_promise_date, c.balance, today);
+  const promiseToday = customers.filter((c) => promiseOf(c) === "today");
+  const promiseOverdue = customers.filter((c) => promiseOf(c) === "overdue");
+  const tabCustomers = promiseFilter === "bugun" ? promiseToday
+    : promiseFilter === "gecmis" ? promiseOverdue
+    : activeTab === "cari" ? cariCustomers : activeTab === "kurumsal" ? kurumsalCustomers : perakendeCustomers;
   const filtered = search
     ? tabCustomers.filter((c) => trIncludes(c.name, search))
     : tabCustomers;
@@ -502,20 +524,20 @@ export default function CustomersPage() {
           olmayan) — daha önce tek listede karışıyorlardı. */}
       <div className="flex gap-1 mb-6 border-b border-gray-200">
         <button
-          onClick={() => setActiveTab("cari")}
-          className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${activeTab === "cari" ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
+          onClick={() => { setActiveTab("cari"); setPromiseFilter(""); }}
+          className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${activeTab === "cari" && !promiseFilter ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
         >
           Cari Müşteriler ({cariCustomers.length})
         </button>
         <button
-          onClick={() => setActiveTab("kurumsal")}
-          className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${activeTab === "kurumsal" ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
+          onClick={() => { setActiveTab("kurumsal"); setPromiseFilter(""); }}
+          className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${activeTab === "kurumsal" && !promiseFilter ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
         >
           Kurumsal ({kurumsalCustomers.length})
         </button>
         <button
-          onClick={() => setActiveTab("perakende")}
-          className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${activeTab === "perakende" ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
+          onClick={() => { setActiveTab("perakende"); setPromiseFilter(""); }}
+          className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px ${activeTab === "perakende" && !promiseFilter ? "border-blue-600 text-blue-600" : "border-transparent text-gray-500 hover:text-gray-700"}`}
         >
           Perakende Müşteriler ({perakendeCustomers.length})
         </button>
@@ -529,6 +551,22 @@ export default function CustomersPage() {
           placeholder="Müşteri adı ara..."
           className="w-full sm:w-72 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
+        {/* Ödeme sözü süzgeci — bildirim açık olmasa da bugün/gecikmiş sözler
+            buradan görülür. Sayı sıfırken (ve süzgeç kapalıyken) gizlenir. */}
+        {([
+          { key: "bugun", label: "Bugün ödeme günü", count: promiseToday.length, active: "border-amber-500 bg-amber-50 text-amber-800" },
+          { key: "gecmis", label: "Geciken ödemeler", count: promiseOverdue.length, active: "border-red-500 bg-red-50 text-red-700" },
+        ] as const).filter((f) => f.count > 0 || promiseFilter === f.key).map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            aria-pressed={promiseFilter === f.key}
+            onClick={() => setPromiseFilter((cur) => (cur === f.key ? "" : f.key))}
+            className={`px-3 py-2 rounded-lg border text-sm font-medium whitespace-nowrap ${promiseFilter === f.key ? f.active : "border-gray-300 text-gray-600 hover:bg-gray-50"}`}
+          >
+            {f.label} ({f.count})
+          </button>
+        ))}
         <div className="relative">
           <button
             onClick={(e) => { e.stopPropagation(); setShowColPicker((v) => !v); }}
@@ -579,14 +617,23 @@ export default function CustomersPage() {
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {sorted.map((c) => (
-                  <tr key={c.id} className="hover:bg-gray-50">
+                  // Ödeme sözü bugün olan müşteri satırı listede göze çarpsın (rozetle aynı amber tonu).
+                  <tr key={c.id} className={c.payment_promise_date && promiseOf(c) === "today" ? "bg-amber-50 hover:bg-amber-100" : "hover:bg-gray-50"}>
                     {orderedColumns.filter((col) => visibleCols[col.key]).map((col) => (
                       <td key={col.key} className={`px-4 py-3 whitespace-nowrap ${col.align === "right" ? "text-right" : ""} ${col.key === "name" ? "font-medium text-gray-800" : "text-gray-600"}`}>
-                        {col.key === "name" && (c.is_corporate ? (
+                        {col.key === "name" && (c.is_corporate || c.has_cari_activity || c.payment_promise_date ? (
+                          // Cari müşteri de detay sayfasına gider: Ödeme Sözü kartı orada.
                           <Link prefetch={false} href={`/admin/customers/${c.id}`} className="text-blue-700 hover:underline">
                             {c.name}
                           </Link>
                         ) : c.name)}
+                        {col.key === "name" && c.payment_promise_date && (() => {
+                          const st = promiseOf(c);
+                          if (st === "fulfilled" || st === "none") return null;
+                          const cls = st === "today" ? "bg-red-600 text-white" : st === "overdue" ? "bg-red-100 text-red-700" : "bg-gray-100 text-gray-600";
+                          const text = st === "today" ? "Bugün ödeme günü" : st === "overdue" ? `Ödeme gecikti: ${formatDayTR(c.payment_promise_date)}` : `Ödeme günü: ${formatDayTR(c.payment_promise_date)}`;
+                          return <span className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-semibold ${cls}`}>{text}</span>;
+                        })()}
                         {col.key === "phone" && (c.phone || "-")}
                         {col.key === "order_count" && c.order_count}
                         {col.key === "balance" && (

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import type { UiTheme } from "@/lib/uiTheme";
 import { NAV_ITEMS, SETTINGS_ITEMS, groupNav } from "@/lib/adminNav";
 import { useDialog } from "@/lib/useDialog";
+import { NotificationBell } from "./NotificationBell";
 
 // Yeni panel görünümünün (v2) çerçevesi: lacivert yan menü (V2Sidebar) ve
 // üst çubuk (V2Header). Sayfa içeriği BURADA DEĞİL — admin/layout.tsx'te her
@@ -220,12 +221,14 @@ function useBreadcrumb(): { section: string; label: string; href: string; leaf: 
 }
 
 export function V2Header({
-  businessName, theme, onThemeChange, drawer,
+  businessName, theme, onThemeChange, drawer, notifications = false,
 }: {
   businessName: string;
   theme: UiTheme;
   onThemeChange: (theme: UiTheme) => void;
   drawer: DrawerState;
+  // Oturum bilgisi gelince açılır (🔔, bkz. NotificationBell).
+  notifications?: boolean;
 }) {
   // Hızlı düğme açık ↔ koyu arasında geçer ("Sistem" Profil › Görünüm'den
   // seçilir); Sistem modundayken o an görünen temanın tersine geçer.
@@ -263,6 +266,7 @@ export function V2Header({
         )}
       </div>
       <div className="flex items-center gap-2">
+        <NotificationBell enabled={notifications} />
         <button
           type="button"
           onClick={() => onThemeChange(nextTheme)}

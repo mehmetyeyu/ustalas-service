@@ -72,6 +72,7 @@ export default function StandaloneShellV2({ activeHref, children }: { activeHref
           theme={user?.uiTheme ?? "system"}
           onThemeChange={(t) => { void setUiPreferences({ ui_theme: t }); }}
           drawer={drawer}
+          notifications={!loading && !!user && user.role !== "super_admin"}
         />
       ) : <V2HeaderPlaceholder />}
       {!loading && user?.support && (

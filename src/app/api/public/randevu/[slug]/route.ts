@@ -4,7 +4,7 @@ import pool from "@/lib/db";
 import { resolveTenantBySlug } from "@/lib/publicTenant";
 import { isSlotStillAvailable, isWithinBookableWindow, DEFAULT_DURATION_MINUTES, type WorkingHours } from "@/lib/appointmentSlots";
 import { getClientIp } from "@/lib/clientIp";
-import { notifyTenantAdmins } from "@/lib/push";
+import { notify } from "@/lib/notifications";
 import { withCors, corsPreflight } from "@/lib/publicCors";
 import { invalidBody, readJson } from "@/lib/apiBody";
 
@@ -168,7 +168,9 @@ export async function POST(
       // aksi halde dükkanın gerçek WhatsApp Business hesabı, saldırganın
       // seçtiği bir numaraya saldırganın yazdığı serbest metinle mesaj
       // göndertmek için bir araç haline gelebilirdi.
-      await notifyTenantAdmins(tenant.id, {
+      await notify({
+        tenantId: tenant.id,
+        kind: "appointment_new",
         title: "Yeni Randevu Talebi",
         body: `${customer_name ? String(customer_name).trim() : "Müşteri"} — ${String(plate).replace(/\s+/g, "").toUpperCase()}`,
         url: "/admin/appointments",

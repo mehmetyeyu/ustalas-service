@@ -124,6 +124,18 @@ export default function TakvimPage() {
 
   useEffect(() => { load(); }, [year, month]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ?gun=YYYY-MM-DD: o günün ayını açıp günü seçer — sabah randevu özeti
+  // bildirimi (🔔 / push) bugünü açar (bkz. src/lib/notificationKinds.ts).
+  useEffect(() => {
+    const gun = new URLSearchParams(window.location.search).get("gun");
+    if (!gun || !/^\d{4}-\d{2}-\d{2}$/.test(gun)) return;
+    const [y, m] = gun.split("-").map(Number);
+    if (m < 1 || m > 12) return;
+    setYear(y);
+    setMonth(m);
+    setSelectedDate(gun);
+  }, []);
+
   function appointmentsFor(date: string): Appointment[] {
     return appointmentsByDate.get(date) ?? [];
   }

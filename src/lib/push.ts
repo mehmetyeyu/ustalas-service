@@ -1,10 +1,11 @@
 import webpush from "web-push";
 import pool from "./db";
 
-// Yeni randevu oluştuğunda (public form veya personelin elle girdiği) ilgili
-// tenant'ın abone personeline tarayıcı push bildirimi gönderir — bkz.
-// public/push-sw.js (bildirimi gösteren service worker) ve
-// src/app/api/push/subscribe/route.ts (abonelik kaydı).
+// Tarayıcı Web Push gönderimi — bkz. public/push-sw.js (bildirimi gösteren
+// service worker) ve src/app/api/push/subscribe/route.ts (abonelik kaydı).
+// Firmaya giden bildirimler buradan DEĞİL src/lib/notifications.ts notify()
+// üzerinden gönderilir (panel içi 🔔 kaydı + tür bazlı yetki filtresi); bu
+// dosya yalnızca düşük seviyeli gönderim ve Süper Admin push'u.
 //
 // setVapidDetails, boş/geçersiz bir public key ile SENKRON throw ediyor
 // (web-push'un kendi validatePublicKey'i) — bu modül IMPORT edilir edilmez
@@ -12,7 +13,7 @@ import pool from "./db";
 // ortam değişkenleri tanımlı değilse (ör. Vercel'e henüz eklenmediyse) bu
 // çağrı, push'la hiç ilgisi olmayan randevu oluşturma route'unu bile
 // tamamen çökertiyordu (canlıda gerçekten yaşandı). Anahtarlar yoksa hiç
-// çağrılmıyor — notifyTenantAdmins zaten bu durumda no-op.
+// çağrılmıyor — gönderim zaten bu durumda no-op (isPushConfigured).
 if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
   try {
     webpush.setVapidDetails(
@@ -25,18 +26,22 @@ if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
   }
 }
 
-interface NotifyPayload {
+export interface NotifyPayload {
   title: string;
   body: string;
   url?: string;
 }
 
-type PushSubscriptionRow = { id: number; endpoint: string; p256dh: string; auth: string };
+export type PushSubscriptionRow = { id: number; endpoint: string; p256dh: string; auth: string };
 
-// Ortak gönderim + süresi dolmuş aboneliği temizleme mantığı — notifyTenantAdmins,
-// notifyTenantUsers ve notifySuperAdmins arasında tekrar etmesin diye. Hiçbir
-// zaman throw etmez, tek tek her aboneliğin hatası diğerlerini etkilemez.
-async function sendToSubscriptions(rows: PushSubscriptionRow[], payload: NotifyPayload): Promise<void> {
+export function isPushConfigured(): boolean {
+  return !!(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
+}
+
+// Ortak gönderim + süresi dolmuş aboneliği temizleme mantığı (404/410 →
+// abonelik silinir) — src/lib/notifications.ts ve notifySuperAdmins kullanır.
+// Hiçbir zaman throw etmez, tek tek her aboneliğin hatası diğerlerini etkilemez.
+export async function sendToSubscriptions(rows: PushSubscriptionRow[], payload: NotifyPayload): Promise<void> {
   await Promise.allSettled(
     rows.map(async (sub) => {
       try {
@@ -54,52 +59,6 @@ async function sendToSubscriptions(rows: PushSubscriptionRow[], payload: NotifyP
       }
     })
   );
-}
-
-// Hiçbir zaman throw etmez — bu sadece bir bildirim, randevu kaydının
-// başarısı buna bağlı olmamalı. Süresi dolmuş/geçersiz abonelikler (push
-// servisi 404/410 döndürür) sessizce DB'den siliniyor.
-export async function notifyTenantAdmins(tenantId: number, payload: NotifyPayload): Promise<void> {
-  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return;
-
-  try {
-    // Abonelik anında değil GÖNDERİM anında yetki kontrolü — bir kullanıcının
-    // appointments.view izni sonradan alınır/hesabı pasifleştirilirse, ayrı
-    // bir temizlik işine gerek kalmadan otomatik olarak bildirim almayı bırakır.
-    const result = await pool.query<PushSubscriptionRow>(
-      `SELECT ps.id, ps.endpoint, ps.p256dh, ps.auth
-       FROM push_subscriptions ps
-       JOIN users u ON u.id = ps.user_id
-       WHERE ps.tenant_id = $1 AND u.is_active = true
-         AND (u.role = 'admin' OR 'appointments.view' = ANY(u.permissions))`,
-      [tenantId]
-    );
-    await sendToSubscriptions(result.rows, payload);
-  } catch (err) {
-    console.error("notifyTenantAdmins hatası:", err);
-  }
-}
-
-// notifyTenantAdmins'ten farkı: rol/izin filtresi yok — o tenant'ın aktif
-// HERHANGİ bir kullanıcısına gider. Destek Talepleri gibi hiçbir kaynak
-// iznine bağlı olmayan (bkz. src/lib/permissions.ts PAGE_RESOURCE'ta
-// resource: null) özellikler için — talebi kim açtıysa (Yönetici ya da
-// Personel) cevap geldiğinde haberdar olmalı, sadece admin değil.
-export async function notifyTenantUsers(tenantId: number, payload: NotifyPayload): Promise<void> {
-  if (!process.env.VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) return;
-
-  try {
-    const result = await pool.query<PushSubscriptionRow>(
-      `SELECT ps.id, ps.endpoint, ps.p256dh, ps.auth
-       FROM push_subscriptions ps
-       JOIN users u ON u.id = ps.user_id
-       WHERE ps.tenant_id = $1 AND u.is_active = true`,
-      [tenantId]
-    );
-    await sendToSubscriptions(result.rows, payload);
-  } catch (err) {
-    console.error("notifyTenantUsers hatası:", err);
-  }
 }
 
 // Süper admin(ler)e gider — tenant_id'ye göre değil role='super_admin'e göre

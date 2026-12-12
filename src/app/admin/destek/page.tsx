@@ -151,7 +151,7 @@ export default function DestekPage() {
       <div className="bg-white rounded-xl shadow-sm p-4 mb-6">
         <PushNotificationToggle
           title="Destek Bildirimleri"
-          description="Talebinize cevap geldiğinde bu tarayıcıya bildirim gönderilsin (sadece bu cihaz için geçerli)."
+          description="Talebinize cevap geldiğinde bu tarayıcıya bildirim gönderilsin (sadece bu cihaz için geçerli). Yetkiniz varsa yeni randevu ve sabah bildirimleri de gelir. Cevaplar kapalıyken de üst çubuktaki zilde görünür."
         />
       </div>
 

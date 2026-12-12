@@ -12,6 +12,7 @@ import PlateLink from "@/components/PlateLink";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { formatPlate, isValidTrPlate, normalizePlate } from "@/lib/plate";
 import { BulkSeasonChangeDialog } from "@/components/customer/BulkSeasonChangeDialog";
+import { PaymentPromiseCard } from "@/components/customer/PaymentPromiseCard";
 
 // Müşteri Detayı — kurumsal müşterinin firma sayfası: firma bilgisi, cari
 // bakiye, bu ayın toplamı, filo araçları ve son siparişler (bkz. GET
@@ -30,7 +31,8 @@ interface FleetVehicle {
   } | null;
 }
 interface CustomerDetail {
-  customer: { id: number; name: string; phone: string | null; is_corporate: boolean; tax_no: string | null; contact_name: string | null; balance: number; credit_limit: number | null; discount_rate: number | null } & InvoiceInfo;
+  customer: { id: number; name: string; phone: string | null; is_corporate: boolean; tax_no: string | null; contact_name: string | null; balance: number; credit_limit: number | null; discount_rate: number | null;
+    payment_promise_date: string | null; payment_promise_amount: number | null; payment_promise_note: string | null } & InvoiceInfo;
   month: { order_count: number; total: number } | null;
   vehicles: FleetVehicle[];
   can_view_orders: boolean;
@@ -51,6 +53,7 @@ export default function CustomerDetailPage() {
   const { id } = useParams<{ id: string }>();
   const allowed = useViewGuard("customers");
   const canEdit = usePermission("customers.edit");
+  const canManageBalance = usePermission("customers.manage_balance");
   const canViewOrders = usePermission("orders.view");
   const canEditStorage = usePermission("storage.edit");
   const einvoice = useAddon("einvoice");
@@ -249,6 +252,26 @@ export default function CustomerDetailPage() {
         ))}
       </div>
 
+      <PaymentPromiseCard
+        customerId={customer.id}
+        customerName={customer.name}
+        phone={customer.phone}
+        balance={balance}
+        promise={customer.payment_promise_date
+          ? { date: customer.payment_promise_date, amount: customer.payment_promise_amount, note: customer.payment_promise_note }
+          : null}
+        canManage={canEdit || canManageBalance}
+        onChange={(next) => setData((d) => (d ? {
+          ...d,
+          customer: {
+            ...d.customer,
+            payment_promise_date: next?.date ?? null,
+            payment_promise_amount: next?.amount ?? null,
+            payment_promise_note: next?.note ?? null,
+          },
+        } : d))}
+      />
+
       {einvoice && (
         <InvoiceInfoSection
           customerId={customer.id}
@@ -318,11 +341,7 @@ export default function CustomerDetailPage() {
             </div>
           )}
         </section>
-      ) : (
-        <p className="mb-6 rounded-xl border border-dashed border-v2-line px-5 py-4 text-sm text-v2-fg-muted">
-          Bu müşteri kurumsal olarak işaretli değil. Araç listesi için Müşteriler ekranında Düzenle&apos;den &quot;Kurumsal müşteri&quot;yi işaretleyin.
-        </p>
-      )}
+      ) : null /* Bireysel müşteri (ödeme günü/cari için açılır): araç listesi bölümü hiç gösterilmez. */}
 
       {canViewOrders && (
         <section aria-labelledby="son-siparisler" className="min-w-0 overflow-clip rounded-xl border border-v2-line bg-v2-surface shadow-sm">

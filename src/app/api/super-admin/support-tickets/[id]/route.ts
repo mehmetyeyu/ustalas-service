@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
-import { notifyTenantUsers } from "@/lib/push";
+import { notify } from "@/lib/notifications";
 import { NOT_FOUND_BODY, parseDbId } from "@/lib/apiInput";
 import { invalidBody, readJson } from "@/lib/apiBody";
 
@@ -76,7 +76,9 @@ export async function POST(
       [id]
     );
 
-    await notifyTenantUsers(ticket.tenant_id, {
+    await notify({
+      tenantId: ticket.tenant_id,
+      kind: "support_reply",
       title: "Destek talebinize cevap geldi",
       body: `${ticket.subject.slice(0, 80)} — yeni bir yanıt var.`,
       url: "/admin/destek",

@@ -24,6 +24,9 @@
 // eklenebilir.
 export const TENANT_ID_TABLES_IN_DELETE_ORDER = [
   "push_subscriptions",
+  // Panel içi bildirimler: notification_reads (users ve notifications'a
+  // CASCADE) bununla birlikte gider.
+  "notifications",
   "whatsapp_message_log",
   "iyzico_checkout_sessions",
   "iyzico_payments",

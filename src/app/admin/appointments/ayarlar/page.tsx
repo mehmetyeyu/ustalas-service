@@ -304,7 +304,7 @@ export default function AppointmentSettingsPage() {
 
       </SettingsSection>
 
-      <SettingsSection title="Bildirimler" description="Yeni randevu talepleri ve onaylanan randevular için bildirimler.">
+      <SettingsSection title="Bildirimler" description="Yeni randevu talepleri, sabah randevu özeti, onaylanan randevular ve ödeme günü hatırlatmaları için bildirimler. Tüm bildirimler üst çubuktaki zilde de görünür.">
         <PushNotificationToggle />
 
         <div className="mt-6 pt-5 border-t border-gray-100">

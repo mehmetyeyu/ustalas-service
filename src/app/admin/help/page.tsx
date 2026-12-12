@@ -77,6 +77,7 @@ const TOC: { group: string; items: { href: string; label: string; addon?: "einvo
       { href: "#aktivite", label: "Aktivite Geçmişi" },
       { href: "#ayarlar", label: "Genel Ayarlar" },
       { href: "#profil", label: "Profil & Görünüm" },
+      { href: "#bildirimler", label: "Bildirimler" },
       { href: "#destek", label: "Destek" },
       { href: "#abonelik", label: "Abonelik" },
     ],
@@ -334,6 +335,14 @@ export default function HelpPage() {
               <li>Tahsilatlar en eski borçtan başlayarak otomatik düşülür — bir siparişin &quot;ödendi&quot; sayılması için o siparişe özel bir tahsilat girmeniz gerekmez.</li>
               <li>Üstte <b>Toplam Borç/Alacak</b> özeti; &quot;Borç/Alacak Listesini İndir&quot; ile en yüksek borçtan başlayarak Excel&apos;e aktarılabilir.</li>
             </List>
+            <SubHeading>Ödeme günü ve hatırlatma</SubHeading>
+            <List>
+              <li>Müşteri &quot;ayın 10&apos;unda öderim&quot; dediyse müşteri adına tıklayıp açılan sayfadaki <b>Ödeme Günü</b> kartından tarihi girin; tutar (girilmezse tüm bakiye beklenir) ve kısa bir not isteğe bağlıdır. Müşteri başına tek ödeme günü tutulur; Düzenle ile değiştirilir, Kaldır ile silinir. Ödeme gününü müşteri düzenleme ya da Cari Bakiye Yönetimi izni olan personel girebilir.</li>
+              <li>O günün sabahı (08:00–09:00 arası) Müşteriler&apos;i görme izni olan kullanıcılara &quot;Bugün ödeme günü: &lt;Müşteri&gt; — ₺X bekleniyor&quot; bildirimi gelir — üst çubuktaki zilde görünür; bu karttaki <b>Ödeme hatırlatmaları</b> anahtarını açarsanız tarayıcı bildirimi olarak da gelir (her cihazda ayrı açılır; Randevu ve Destek bildirimleriyle aynı ayardır).</li>
+              <li>Ayrıca Müşteriler listesindeki <b>Bugün ödeme günü</b> ve <b>Geciken ödemeler</b> düğmeleriyle o müşteriler süzülür; satırlarda &quot;Bugün ödeme günü&quot; / &quot;Ödeme gecikti&quot; rozeti görünür, ödeme günü bugün olan satır renkli gösterilir.</li>
+              <li>Müşterinin borcu kapanınca (bakiye 0) ödeme yapılmış sayılır: hatırlatma gitmez, listede sayılmaz; ödeme günü geldiğinde kendiliğinden kaldırılır. Kısmi ödeme yapılırsa beklenen tutar kalan borcu geçmez.</li>
+              <li><b>WhatsApp ile hatırlat</b> — firma adınız ve tutarla hazır, nazik bir mesajla WhatsApp&apos;ı açar; mesajı siz gönderirsiniz, müşteriye otomatik mesaj gitmez.</li>
+            </List>
             <SubHeading>Müşteri listesini Excel&apos;den aktarmak</SubHeading>
             <List>
               <li><b>Şablon İndir</b> ile gelen dosyayı doldurup <b>İçeri Aktar</b>&apos;a yükleyin. Yalnızca Müşteri Adı zorunludur; telefon, kurumsal, vergi no, vergi dairesi, yetkili, e-posta, adres, il ve ilçe isteğe bağlıdır. Kendi dosyanız da olur, sütunlar başlık adından tanınır (bir seferde en fazla 2.000 müşteri).</li>
@@ -371,6 +380,7 @@ export default function HelpPage() {
               <li>Satılan lastiğin maliyeti raporda zaten siparişten gider sayıldığı için faturanın stok satırları ayrıca masraf yazılmaz; çift sayım olmaz.</li>
               <li><b>Ödeme Yap</b> — tedarikçi kartından; ödeme en eski açık faturadan başlayarak düşer, fazlası avans kalır. Nakit ödeme seçilen kasadan çıkar ve Kasa&apos;da &quot;Tedarikçi Ödemesi&quot; olarak görünür. Faturayı girerken &quot;Şimdi ödendi&quot; seçilirse ödeme o faturayı kapatır.</li>
               <li><b>Mail Order</b> — siparişte ya da müşteri carisinde &quot;&lt;Tedarikçi&gt; Mail Order&quot; ile alınan tahsilat, para o tedarikçiye gittiği için onun carisine kendiliğinden ödeme olarak düşer (cari başlangıcından itibaren). Tedarikçinin adını değiştirirseniz eski adla alınmış Mail Order&apos;lar eşleşmez.</li>
+              <li><b>Vade hatırlatması</b> — bir faturanın vadesi bugünse ve hâlâ ödenmemiş kalanı varsa, sabah Tedarikçiler&apos;i görme izni olan kullanıcılara &quot;Bugün vadesi gelen ödeme&quot; bildirimi gelir (zilde; tarayıcı bildirimi açıksa o cihaza da) (varsa vadesi geçmiş kalan da yazılır).</li>
               <li>Fatura düzenlenemez; hatalıysa silip yeniden girin. Silmek stoğu, masrafı ve borcu geri alır; o faturayla gelen ürün satılmışsa (stok yetmiyorsa) silinemez.</li>
               <li>Personel için izinler: Tedarikçiler (görüntüle/ekle/düzenle/sil, <b>Cari Bakiye Yönetimi</b> = ödeme ve açılış bakiyesi) ve Alış Faturaları (görüntüle/ekle/sil). Şimdilik yalnızca TL faturalar girilir.</li>
             </List>
@@ -382,7 +392,7 @@ export default function HelpPage() {
               <li>Müsait saatler, o hizmetin süresine ve aynı anda kaç randevu alabileceğinize göre gerçek zamanlı hesaplanır — dolu bir saat asla önerilmez.</li>
               <li>Talepler isterseniz otomatik onaylanır, isterseniz (önerilen) önce <b>Randevular</b> sayfanızda &quot;Onayla/Reddet&quot; bekler.</li>
               <li>Onaylanan bir randevu tek tıkla <b>&quot;Siparişe Dönüştür&quot;</b> ile Yeni Sipariş akışındaki bir siparişe çevrilir.</li>
-              <li>Yeni talep geldiğinde tarayıcı bildirimi alabilir, onaylanan randevularda müşteriye otomatik WhatsApp bildirimi gönderilebilir (kendi WhatsApp Business hesabınızı bağlamanız gerekir).</li>
+              <li>Yeni talep geldiğinde zilde bildirim görünür (isterseniz tarayıcı bildirimi de alırsınız); randevu olan günlerin sabahı o günün randevu özeti gelir. Onaylanan randevularda müşteriye otomatik WhatsApp bildirimi gönderilebilir (kendi WhatsApp Business hesabınızı bağlamanız gerekir).</li>
               <li>Formun görünümü &quot;Randevu Görünümü&quot; sayfasından, kendi web sitenizin diline uyacak şekilde özelleştirilebilir.</li>
               <li>Randevular sayfasına yalnızca bu formdan gelen talepler düşer. Telefonla alınan randevuyu <b>Takvim</b>&apos;e not olarak girin. Personel için izinler: görüntüle, onayla, sil; Siparişe Dönüştür için ayrıca Siparişler düzenleme izni gerekir.</li>
             </List>
@@ -483,7 +493,7 @@ export default function HelpPage() {
 
           <Section id="aktivite" title="Aktivite Geçmişi" path="Ayarlar → Aktivite Geçmişi" role="admin" lede="Hassas işlemlerde kimin, ne zaman, neyi değiştirdiğinin kaydı.">
             <List>
-              <li>Sipariş oluşturma/düzenleme/silme ve ödeme alma, teklif oluşturma/düzenleme/durum değişikliği/silme/siparişe dönüştürme, cari hareketler ve kullanıcı değişiklikleri kaydedilir.</li>
+              <li>Sipariş oluşturma/düzenleme/silme ve ödeme alma, teklif oluşturma/düzenleme/durum değişikliği/silme/siparişe dönüştürme, cari hareketler, ödeme sözleri ve kullanıcı değişiklikleri kaydedilir.</li>
               <li>Her kayıtta işlemi yapan kullanıcı, tarih-saat ve kısa bir açıklama (ör. plaka ve tutar) görünür. Kayıtlar değiştirilemez.</li>
               <li>Elevire destek ekibi bir sorunu incelemek için hesabınıza girdiğinde &quot;Destek Ekibi Giriş Yaptı&quot; ve &quot;Destek Oturumu Bitti&quot; kayıtları düşer. Destek oturumu en fazla 10 dakika sürer ve varsayılan olarak yalnızca görüntüler; destek ekibinin yaptığı her değişiklik &quot;(destek)&quot; adıyla kayda geçer. Şifreniz ve abonelik ayarlarınız bu oturumda değiştirilemez.</li>
             </List>
@@ -511,10 +521,20 @@ export default function HelpPage() {
             </List>
           </Section>
 
+          <Section id="bildirimler" title="Bildirimler" path="Üst çubuktaki zil simgesi" role="all" lede="Yeni randevu talebi, sabah randevu özeti, ödeme günü ve destek cevabı gibi bildirimler panelde zilin altında toplanır — tarayıcı bildirimlerini açmamış olsanız bile kaçırmazsınız.">
+            <List>
+              <li>Zilin üzerindeki kırmızı sayı okunmamış bildirim sayısıdır. Zile tıklayınca son 30 günün bildirimleri açılır; bir bildirime tıklayınca ilgili sayfaya gidersiniz ve o bildirim okundu sayılır. <b>Tümünü okundu işaretle</b> hepsini birden okundu yapar. Okundu bilgisi kullanıcınıza özeldir.</li>
+              <li>Her kullanıcı yalnızca görme izni olduğu konuları görür: randevu bildirimleri Randevular izni olanlara, müşteri ödeme sözleri Müşteriler izni olanlara, tedarikçi vadeleri Tedarikçiler izni olanlara, destek cevapları herkese. Yönetici hepsini görür.</li>
+              <li><b>Sabah bildirimleri</b> (her gün 08:00–09:00 arası): bugün randevunuz varsa &quot;Bugün 5 randevu var — ilki 09:30, müşteri (plaka)&quot; özeti (tıklayınca Takvim&apos;de bugün açılır), bugün ödeme günü olan müşteriler ve bugün vadesi gelen alış faturaları. Randevudan hemen önce ayrıca hatırlatma gönderilmez.</li>
+              <li>Zil sayısı sayfa değiştirdiğinizde ve panele geri döndüğünüzde güncellenir; bu cihazda tarayıcı bildirimleri açıksa yeni bildirim geldiği anda da güncellenir. Tarayıcı bildirimleri cihaz başına Randevu Ayarları, Destek ya da Müşteri Detayı&apos;ndaki anahtardan açılır.</li>
+              <li>Bildirimler 30 gün saklanır, sonra kendiliğinden silinir.</li>
+            </List>
+          </Section>
+
           <Section id="destek" title="Destek" path="Ayarlar → Destek" role="all" lede="Bir sorun ya da isteğinizi bize doğrudan panelden iletebileceğiniz talep sistemi.">
             <List>
               <li>&quot;Yeni Destek Talebi&quot; ile konu ve mesaj yazılır; yanıtlar aynı talebin altında yazışma olarak görünür.</li>
-              <li>Size yanıt verildiğinde talep &quot;Sıra sizde&quot; olarak işaretlenir. Sayfadaki düğmeyle bu cihazda tarayıcı bildirimlerini açarsanız yanıt geldiğinde bildirim de alırsınız (yeni randevu bildirimleri Randevu Ayarları&apos;ndan açılır).</li>
+              <li>Size yanıt verildiğinde talep &quot;Sıra sizde&quot; olarak işaretlenir. Yanıt geldiğinde üst çubuktaki zilde bildirim görünür; sayfadaki düğmeyle bu cihazda tarayıcı bildirimlerini açarsanız ayrıca tarayıcı bildirimi de alırsınız (bildirim cihaz başına açılır; aynı cihaz yetkiniz varsa yeni randevu ve sabah bildirimlerini de alır).</li>
               <li>Destek hiçbir izne bağlı değildir — firmanızdaki her kullanıcı talep açabilir.</li>
             </List>
           </Section>

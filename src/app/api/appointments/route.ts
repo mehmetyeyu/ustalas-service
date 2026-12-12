@@ -3,7 +3,7 @@ import { linkVehicle } from "@/lib/vehicles";
 import pool from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
-import { notifyTenantAdmins } from "@/lib/push";
+import { notify } from "@/lib/notifications";
 import { notifyCustomerAppointmentConfirmed } from "@/lib/whatsapp";
 import { invalidBody, readJson } from "@/lib/apiBody";
 
@@ -146,7 +146,9 @@ export async function POST(request: NextRequest) {
         vehicleId,
       ]
     );
-    await notifyTenantAdmins(user.tenantId!, {
+    await notify({
+      tenantId: user.tenantId!,
+      kind: "appointment_new",
       title: "Yeni Randevu Eklendi",
       body: `${String(customer_name).trim()} — ${String(plate).replace(/\s+/g, "").toUpperCase()}`,
       url: "/admin/appointments",

@@ -374,6 +374,7 @@ function AdminLayoutInner({ children }: { children: React.ReactNode }) {
           theme={user?.uiTheme ?? "system"}
           onThemeChange={(t) => { void setUiPreferences({ ui_theme: t }); }}
           drawer={drawer}
+          notifications={!loading && !!user && user.role !== "super_admin"}
         />
       ) : <V2HeaderPlaceholder />}
       {/* "Yeni görünüme geç" daveti 2026-10-27'de kaldırıldı (v2 herkes

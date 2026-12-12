@@ -23,8 +23,13 @@ type Status = "checking" | "unsupported" | "denied" | "subscribed" | "unsubscrib
 // geldiğinde (sekme kapalı/arka plandayken bile) tarayıcı bildirimi — n11/
 // Trendyol'daki kampanya bildirimleriyle aynı mekanizma (Web Push API), PWA/
 // telefon bildirimi DEĞİL. Sadece bu kullanıcının KENDİ tarayıcısı/cihazı için
-// abonelik — title/description varsayılanı Genel Ayarlar'daki randevu
-// kullanımıyla birebir aynı, Destek gibi başka bir bağlamda özelleştirilebilir.
+// abonelik — title/description varsayılanı Randevu Ayarları'ndaki kullanım,
+// Destek / Müşteri Detayı (ödeme sözü) gibi başka bir bağlamda
+// özelleştirilebilir. Abonelik cihaz başınadır, konu başına DEĞİL: hangi
+// ekrandan açılırsa açılsın aynı cihaz, kullanıcının görme izni olan TÜM
+// bildirimleri (randevu, sabah özeti, ödeme günü, destek cevabı — bkz.
+// src/lib/notificationKinds.ts) alır; açıklamalar bu yüzden hepsini söyler.
+// Bildirimler push kapalıyken de üst çubuktaki 🔔'de görünür.
 export function PushNotificationToggle({
   title = "Randevu Bildirimleri",
   description,
@@ -120,7 +125,7 @@ export function PushNotificationToggle({
         <p className="text-xs text-gray-400 mt-0.5">
           {status === "denied"
             ? "Tarayıcınız bu site için bildirimleri engellemiş — tarayıcı site ayarlarından elle açmanız gerekiyor."
-            : description ?? "Yeni randevu geldiğinde bu tarayıcıya bildirim gönderilsin (sadece bu cihaz için geçerli)."}
+            : description ?? "Yeni randevu geldiğinde ve her sabah (bugünün randevuları, müşteri ödeme sözleri, vadesi gelen alış faturaları) bu tarayıcıya bildirim gönderilsin (sadece bu cihaz için geçerli). Bildirimler kapalıyken de üst çubuktaki zilde görünür."}
         </p>
       </div>
       <Switch

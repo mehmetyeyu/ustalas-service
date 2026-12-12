@@ -26,8 +26,8 @@ interface AppointmentConfirmedPayload {
 // bildirimi — her tenant KENDİ Meta WhatsApp Business hesabını app_settings
 // üzerinden bağlar (bkz. database/schema.sql whatsapp_* alanları), tek bir
 // paylaşımlı hesap DEĞİL. Hiçbir zaman throw etmez — bu sadece bir bildirim,
-// randevu onayının başarısı buna bağlı olmamalı (src/lib/push.ts'teki
-// notifyTenantAdmins ile aynı "hata yutan" prensip).
+// randevu onayının başarısı buna bağlı olmamalı (src/lib/notifications.ts
+// notify ile aynı "hata yutan" prensip).
 export async function notifyCustomerAppointmentConfirmed(
   tenantId: number,
   payload: AppointmentConfirmedPayload

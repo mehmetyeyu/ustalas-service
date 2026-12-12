@@ -1,4 +1,5 @@
 import { useQuery, type QueryClient } from "@tanstack/react-query";
+import type { NotificationItem } from "./notificationKinds";
 import type { UiVersion } from "./uiVersion";
 
 // Sunucu verisi için sorgu anahtarları ve hook'lar (TanStack Query, bkz.
@@ -38,6 +39,11 @@ export const queryKeys = {
   purchaseBills: ["purchase-bills"] as const,
   purchaseBillList: (params: string) => ["purchase-bills", "list", params] as const,
   purchaseBill: (id: string) => ["purchase-bills", "detail", id] as const,
+  // Panel içi bildirimler (🔔): rozet sayısı ve liste ortak "notifications"
+  // önekinde — push gelince/okundu işaretlenince ikisi birden tazelenir.
+  notifications: ["notifications"] as const,
+  notificationUnread: ["notifications", "unread"] as const,
+  notificationList: ["notifications", "list"] as const,
 };
 
 // Önbelleği artık TanStack yönettiği için tarayıcının HTTP önbelleği (bazı
@@ -159,6 +165,44 @@ export function useCompanyInfo<T>() {
   return useQuery({ queryKey: queryKeys.companyInfo, queryFn: () => fetchJson<T>("/api/company-info"), staleTime: REFERENCE_STALE_MS });
 }
 
+// --- Panel içi bildirimler (🔔) ----------------------------------------------
+// ARALIKLI SORGULAMA YOK (Vercel CPU): rozet sayısı panel açılışında, sayfa
+// geçişinde (bayatsa, bkz. refreshNotificationBadge), bayatken pencereye
+// dönüşte ve service worker bir push aldığında (public/push-sw.js →
+// postMessage → invalidate) çekilir. Liste yalnızca zil açıkken.
+export const NOTIFICATION_STALE_MS = 60 * 1000;
+export interface NotificationListResponse { items: NotificationItem[]; unread: number }
+
+async function fetchUnreadCount(): Promise<number> {
+  return (await fetchJson<{ count: number }>("/api/notifications/unread-count")).count;
+}
+
+export function useNotificationUnreadCount(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.notificationUnread,
+    queryFn: fetchUnreadCount,
+    staleTime: NOTIFICATION_STALE_MS,
+    // Genel varsayılan kapalı (bkz. QueryProvider); burada tek ucuz bir sayı,
+    // yalnızca bayatsa (60 sn) çeker.
+    refetchOnWindowFocus: true,
+    enabled,
+  });
+}
+
+// Sayfa geçişinde çağrılır: veri 60 sn'den tazeyse istek ATMAZ.
+export function refreshNotificationBadge(queryClient: QueryClient) {
+  return queryClient.prefetchQuery({ queryKey: queryKeys.notificationUnread, queryFn: fetchUnreadCount, staleTime: NOTIFICATION_STALE_MS });
+}
+
+export function useNotificationList(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.notificationList,
+    queryFn: () => fetchJson<NotificationListResponse>("/api/notifications"),
+    staleTime: NOTIFICATION_STALE_MS,
+    enabled,
+  });
+}
+
 // --- Yazma işlemlerinden sonra tazeleme ------------------------------------
 // Hangi işlemin hangi listeleri değiştirdiği TEK yerde: sunucu bazı listeleri
 // dolaylı olarak da değiştiriyor (sipariş kaydı yeni müşteri/tedarikçi/hizmet
@@ -183,6 +227,9 @@ const AFFECTS = {
   // Alış faturası/tedarikçi ödemesi: cari (suppliers öneki), fatura listesi,
   // stok (kalemli fatura), yeni tedarikçi adı (dizin).
   purchase: [queryKeys.suppliers, queryKeys.purchaseBills, queryKeys.products],
+  // Bildirim okundu işaretlendi ya da service worker yeni bir push aldı:
+  // rozet + liste.
+  notification: [queryKeys.notifications],
 } as const;
 
 export function invalidateAfter(queryClient: QueryClient, what: keyof typeof AFFECTS) {

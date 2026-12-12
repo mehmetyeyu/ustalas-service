@@ -38,7 +38,11 @@ export async function GET(request: NextRequest) {
             // Müşteriler sayfası) — bakiyenin kendisi (0 olabilir, tam
             // ödenmiş bir Cari müşteride de 0'dır) bu ayrımı yapamaz, bu
             // yüzden ayrıca "hiç hareketi var mı" (entry_count) gerekir.
-            withBalance ? ", COALESCE(bal.balance, 0)::float AS balance, COALESCE(bal.entry_count, 0) > 0 AS has_cari_activity" : ""
+            // payment_promise_*: Cari sekmesindeki "Ödeme sözü bugün/geçmiş"
+            // süzgeci ve satır rozeti (bkz. src/lib/paymentPromise.ts) — ek
+            // sorgu yok, müşteri satırının kendi kolonları.
+            withBalance ? `, COALESCE(bal.balance, 0)::float AS balance, COALESCE(bal.entry_count, 0) > 0 AS has_cari_activity,
+              c.payment_promise_date::text AS payment_promise_date, c.payment_promise_amount::float AS payment_promise_amount` : ""
           }
            FROM customers c
            LEFT JOIN (
